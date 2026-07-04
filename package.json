@@ -1,7 +1,7 @@
 {
     "name": "pseudocodium",
     "displayName": "Pseudocodium",
-    "description": "A syntax highlighting, snippets, and Mermaid flowchart preview extension for pseudocode file formats (.pseudo).",
+    "description": "Syntax highlighting, snippets, and offline Mermaid flowchart previews for pseudocode files (.pseudo, .aps), including the APS145 course standard.",
     "publisher": "realryanchoi",
     "license": "MIT",
     "icon": "logo.png",

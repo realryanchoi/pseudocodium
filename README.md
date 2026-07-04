@@ -10,16 +10,17 @@ Compatible with **VSCodium** and VSCode. Published on the [Open VSX Registry](ht
 
 ---
 
-## What's New in v0.6.0
+## What's New
 
-- **One-file extensibility** — each pseudocode standard (keywords + flowchart parser) is now a single registry entry in `src/standards.ts`; see [Adding Your Own Standard](#adding-your-own-standard)
-- **`@generic` directive** now works alongside `@aps145` and `@default`
-- **APS145 custom data structures** — `Data Structures:` blocks are parsed, dependency-ordered, and rendered as their own chart in the flowchart preview
-- **Grammar fixes** — `then`, `elseif`, `throw`, `finally`, `until`, `mod`, `div` and more are highlighted; `!`, `&&`, `||` now actually highlight; single-quoted strings supported
-- **Fixed** the `do`/`end` auto-closing bug that fired inside identifiers like `doSomething`
-- **Test suite** — `npm test` runs 28 unit tests with Node's built-in test runner
+Unreleased (since v0.6.0):
 
-See [CHANGELOG.md](CHANGELOG.md) for full details.
+- **Offline flowchart preview** — Mermaid.js is now bundled with the extension; the preview no longer needs network access (#4)
+- **Nested repeats fixed** — nested `while`/`for` loops and APS145 `REPEAT: from Step #N.A.M` loop-backs now draw their edges to the right node (#3)
+- **APS145 collections** — `Collection of type: X` attributes are parsed as typed references with dependency ordering and chart edges (#6)
+- **Customisable keyword colours** — semantic keywords now map to TextMate scopes, and colour customisation is documented; see [Customising Keyword Colours](#customising-keyword-colours) (#2)
+- **CI** — every push and pull request is type-checked and tested via GitHub Actions
+
+See [CHANGELOG.md](CHANGELOG.md) for full details and past releases.
 
 ---
 
@@ -408,7 +409,6 @@ The following improvements are planned or desirable for future releases.
 
 - **Config hot-reload** — watch the config file for changes with `fs.watch` and re-register the provider automatically, rather than requiring a manual extension reload.
 - **Config validation** — validate `.pseudoconfig` against a schema and surface actionable error messages in VSCode's output panel when the file is malformed.
-- **CI/CD** — add a GitHub Actions workflow to type-check, build, run `npm test`, and publish to Open VSX on tagged releases via `ovsx`.
 - **Provider-level tests** — the parsers and generators are covered by `npm test`; the VS Code-dependent pieces (`DocumentSemanticTokensProvider`'s `cleanText`, `buildCommentStates`, `extractTokens`) still need coverage via `@vscode/test-electron` or a vscode API stub.
 
 ### Medium priority
@@ -425,9 +425,62 @@ The following improvements are planned or desirable for future releases.
 
 ---
 
+## Contributing
+
+Contributions are welcome. The codebase is small on purpose — here is the map:
+
+| Path | What it is |
+|---|---|
+| `src/extension.ts` | Activation: registers the semantic-tokens provider and the Preview Flowchart command |
+| `src/standards.ts` | **The registry.** One entry per pseudocode standard: keywords + flowchart parser |
+| `src/DocumentSemanticTokensProvider.ts` | Semantic keyword highlighting |
+| `src/Config.ts`, `src/FileDirectiveParser.ts` | `.pseudoconfig` loading and `@standard` directive parsing |
+| `src/mermaid/Aps145Parser.ts`, `src/mermaid/DefaultParser.ts` | Text → `ParsedDocument` (plain functions, no VS Code APIs) |
+| `src/mermaid/MermaidGenerator.ts` | `ParsedDocument` → Mermaid flowchart syntax |
+| `src/mermaid/FlowchartPanel.ts` | The webview panel that renders the charts |
+| `syntaxes/` | TextMate grammars (highlighting without semantic tokens) |
+| `test/` | Unit tests (`npm test`, Node's built-in runner — no extra dependencies) |
+
+Workflow:
+
+```bash
+npm install     # once
+npm run compile # type-check + build to out/
+npm test        # run the unit tests
+```
+
+Press <kbd>F5</kbd> in VS Code / VSCodium to launch an Extension Development Host with the extension loaded. The parsers and generators are plain TypeScript functions with no editor dependencies, so most changes can be developed and tested without ever opening the host.
+
+Adding a new pseudocode standard is a one-file change — see [Adding Your Own Standard](#adding-your-own-standard).
+
+---
+
+## Maintainer Notes (manual follow-ups)
+
+These items are tracked in the issue tracker but need action only the maintainer can take:
+
+- **Publish to the Visual Studio Marketplace** ([#8](https://github.com/realryanchoi/pseudocodium/issues/8)) — requires manual account setup:
+  1. Create a publisher at [marketplace.visualstudio.com/manage](https://marketplace.visualstudio.com/manage) (the `publisher` field in `package.json` is `realryanchoi` and must match).
+  2. Create an Azure DevOps Personal Access Token with the **Marketplace → Manage** scope.
+  3. Add it as the `VSCE_PAT` repository secret on GitHub.
+  4. Uncomment the "Publish to Visual Studio Marketplace" step in `.github/workflows/publish.yml`.
+  5. Verify the packaged `.vsix` locally first: `npx vsce package && npx vsce ls`.
+- **Contributor clean-up review** ([#9](https://github.com/realryanchoi/pseudocodium/issues/9)) — an ongoing once-over of the codebase. Already done: single-registry standards, plain-function config loading, unit-test suite, CI workflow, and a Contributing map (above). Remaining calls are subjective (e.g. whether to bundle with esbuild, whether to split the README) and should be decided by the maintainer.
+
+---
+
 ## Release Notes
 
 See [CHANGELOG.md](CHANGELOG.md) for the full history.
+
+### Unreleased
+
+- Offline flowchart preview: Mermaid.js bundled with the extension (no CDN / network dependency)
+- Fixed nested `while`/`for` REPEAT loop-back edges pointing at phantom nodes
+- APS145 `Collection of type: X` attributes parsed as typed references (dependency ordering + chart edges)
+- Semantic keywords mapped to TextMate scopes; keyword colour customisation documented
+- CI workflow (type-check + tests on every push/PR); publish workflow fixed (broken action reference and secret syntax)
+- Documentation overhaul: Contributing guide, Maintainer Notes, colour customisation reference
 
 ### 0.6.0
 

@@ -13,7 +13,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Node.js
-        uses: actions/actions/setup-node@v4
+        uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'npm'
@@ -21,8 +21,14 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      - name: Publish to Open VSX Registry
-        run: npx ovsx publish -p ${{ secrets::OVSX_PAT }}
+      - name: Run Tests
+        run: npm test
 
-#     - name: Publish to Visual Studio Marketplace
-#       run: npx vsce publish -p ${{ secrets::VSCE_PAT }}
+      - name: Publish to Open VSX Registry
+        run: npx ovsx publish -p ${{ secrets.OVSX_PAT }}
+
+      # Visual Studio Marketplace publishing (issue #8).
+      # Requires a marketplace publisher + Azure DevOps PAT stored as the
+      # VSCE_PAT repository secret — see "Maintainer Notes" in README.md.
+      # - name: Publish to Visual Studio Marketplace
+      #   run: npx vsce publish -p ${{ secrets.VSCE_PAT }}

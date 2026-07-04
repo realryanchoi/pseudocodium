@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Documentation & project housekeeping (#7, part of #9):**
+- README overhauled: new "What's New" summary, Contributing section with a codebase map and dev workflow, and "Maintainer Notes" documenting the manual steps for Visual Studio Marketplace publishing (#8)
+- New CI workflow: type-check, build, and unit tests on every push and pull request
+- Publish workflow fixed: `actions/actions/setup-node` → `actions/setup-node`, invalid `secrets::OVSX_PAT` syntax → `secrets.OVSX_PAT`, and tests now run before publishing (the workflow would have failed on the next tag push)
+- Removed empty stray `COMMITS.md`
+- Extension description now mentions the offline flowchart preview
+
 **APS145 collections (#6):**
 - `Collection of type: X` attribute annotations in `Data Structures:` blocks are now parsed as typed references (previously treated as free-form notes)
 - When the element type is itself a custom structure, the structures chart draws a dashed dependency edge and dependency ordering places the element structure before the collection's owner
