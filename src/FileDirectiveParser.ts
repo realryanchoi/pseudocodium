@@ -2,22 +2,29 @@
  * Represents the directives extracted from the header of a `.pseudo` file.
  */
 export interface FileDirectives {
-    /** The dialect to apply: `"aps145"` or `"default"`. */
+    /**
+     * The name of the standard to apply, exactly as written (e.g. `"aps145"`).
+     * Validated downstream against the standards registry via
+     * `resolveStandard()`; an unknown name is silently ignored there.
+     */
     standard?: string;
 }
 
-// Compiled once at module load — not per-call.
-const DIRECTIVE_RE = /^@(aps145|default)\s*$/;
+// Any `@name` on its own line. The name is validated against the standards
+// registry downstream, so adding a standard to STANDARDS (standards.ts) makes
+// its directive work without touching this file.
+const DIRECTIVE_RE = /^@([a-zA-Z][a-zA-Z0-9_-]*)\s*$/;
 
 /**
- * Scans the first `maxLines` lines of `text` for a dialect directive.
+ * Scans the first `maxLines` lines of `text` for a standard directive.
  *
- * Supported directives (must appear at the start of the line, no leading whitespace):
+ * A directive is `@<name>` alone on a line with no leading whitespace, e.g.:
  *   @aps145   — APS145 academic pseudocode standard
  *   @default  — Generic C-style pseudocode standard
+ *   @generic  — Minimal language-agnostic keyword set
  *
  * Rules:
- * - If the directive appears more than once, the last value wins.
+ * - If a directive appears more than once, the last value wins.
  * - Lines that do not match are silently skipped.
  *
  * @param text     - Full document text
@@ -29,9 +36,7 @@ export function parseDirectives(text: string, maxLines = 5): FileDirectives {
     const limit = Math.min(lines.length, maxLines);
 
     for (let i = 0; i < limit; i++) {
-        const line = lines[i].trimEnd();
-
-        const match = DIRECTIVE_RE.exec(line);
+        const match = DIRECTIVE_RE.exec(lines[i].trimEnd());
         if (match) {
             result.standard = match[1];
         }

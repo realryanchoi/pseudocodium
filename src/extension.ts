@@ -1,43 +1,47 @@
 import * as vscode from "vscode";
 import * as path from "path";
-import { Config } from "./Config";
+import { homedir } from "os";
+import { loadConfigFile, mergeIndexes } from "./Config";
 import { DocumentSemanticTokensProvider } from "./DocumentSemanticTokensProvider";
 import { tokenTypesLegend, tokenModifiersLegend } from "./tokenTypes";
 import { FlowchartPanel } from "./mermaid/FlowchartPanel";
+import { IndexInterface } from "./interfaces";
 
 /** Entry point for the extension which runs when a file with the language
  * type "pseudocode" is opened
  */
-export function activate(context: vscode.ExtensionContext) {
+export async function activate(context: vscode.ExtensionContext) {
     const legend = new vscode.SemanticTokensLegend(tokenTypesLegend, tokenModifiersLegend);
-    const DocSemTokProv = new DocumentSemanticTokensProvider();
+    const provider = new DocumentSemanticTokensProvider();
 
-    const conf = new Config(async () => {
-        // Start with global ~/.pseudoconfig keywords
-        let baseIndex = conf.config.custom ?? {};
+    // Custom keyword layers, lowest to highest priority:
+    // global ~/.pseudoconfig, then workspace-root .pseudoconfig.
+    const layers: IndexInterface[] = [];
 
-        // Auto-discover workspace-root .pseudoconfig and layer it on top
-        const workspaceFolders = vscode.workspace.workspaceFolders;
-        if (workspaceFolders && workspaceFolders.length > 0) {
-            const wsConfigPath = path.join(workspaceFolders[0].uri.fsPath, ".pseudoconfig");
-            const wsConf = await Config.loadFromPath(wsConfigPath);
-            if (wsConf.custom !== undefined) {
-                baseIndex = Config.mergeIndexes(baseIndex, wsConf.custom);
-            }
+    const globalConf = await loadConfigFile(path.join(homedir(), ".pseudoconfig"));
+    if (globalConf.custom) {
+        layers.push(globalConf.custom);
+    }
+
+    const workspaceRoot = vscode.workspace.workspaceFolders?.[0];
+    if (workspaceRoot) {
+        const wsConf = await loadConfigFile(path.join(workspaceRoot.uri.fsPath, ".pseudoconfig"));
+        if (wsConf.custom) {
+            layers.push(wsConf.custom);
         }
+    }
 
-        DocSemTokProv.baseIndex = baseIndex;
+    provider.baseIndex = mergeIndexes(...layers);
 
-        for (const lang of ["pseudocode", "aps145-pseudocode"]) {
-            context.subscriptions.push(
-                vscode.languages.registerDocumentSemanticTokensProvider(
-                    { language: lang },
-                    DocSemTokProv,
-                    legend
-                )
-            );
-        }
-    });
+    for (const lang of ["pseudocode", "aps145-pseudocode"]) {
+        context.subscriptions.push(
+            vscode.languages.registerDocumentSemanticTokensProvider(
+                { language: lang },
+                provider,
+                legend
+            )
+        );
+    }
 
     // Command: generate and preview a Mermaid flowchart for the active pseudocode file
     context.subscriptions.push(

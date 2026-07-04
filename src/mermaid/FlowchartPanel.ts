@@ -1,15 +1,14 @@
 /**
- * VSCode WebviewPanel that renders APS145 pseudocode as Mermaid flowcharts.
+ * VSCode WebviewPanel that renders pseudocode as Mermaid flowcharts.
+ * The parser is chosen from the standards registry (see ../standards.ts).
  * One panel instance is reused and updated as the editor changes.
  */
 
 import * as vscode from 'vscode';
 import * as crypto  from 'crypto';
-import { parseDocument }              from './Aps145Parser';
-import { parseDefaultDocument }       from './DefaultParser';
 import { generateMermaid, FunctionChart } from './MermaidGenerator';
-import { ParsedDocument }             from './ParsedTypes';
 import { parseDirectives }            from '../FileDirectiveParser';
+import { STANDARDS, resolveStandard } from '../standards';
 
 export class FlowchartPanel {
     private static _instance: FlowchartPanel | undefined;
@@ -68,16 +67,15 @@ export class FlowchartPanel {
     // ---------------------------------------------------------------------------
 
     private _update(text: string, languageId: string): void {
-        let doc: ParsedDocument;
+        // The `@<name>` directive wins; otherwise the file's language ID
+        // picks the standard; otherwise fall back to the default standard.
         const directive = parseDirectives(text);
-        const isAps145  = languageId === 'aps145-pseudocode' || directive.standard === 'aps145';
-        if (isAps145) {
-            doc = parseDocument(text);
-        } else {
-            doc = parseDefaultDocument(text);
-        }
-        const charts = generateMermaid(doc);
-        this._panel.webview.html = buildHtml(charts, isAps145);
+        const standard =
+            (directive.standard !== undefined ? resolveStandard(directive.standard) : undefined)
+            ?? (languageId === 'aps145-pseudocode' ? STANDARDS.aps145 : STANDARDS.default);
+
+        const charts = generateMermaid(standard.parse(text));
+        this._panel.webview.html = buildHtml(charts);
     }
 }
 
@@ -93,7 +91,7 @@ function escapeHtml(s: string): string {
         .replace(/"/g, '&quot;');
 }
 
-function buildHtml(charts: FunctionChart[], isAps145: boolean): string {
+function buildHtml(charts: FunctionChart[]): string {
     const nonce = crypto.randomBytes(16).toString('hex');
 
     // Content Security Policy:
@@ -106,11 +104,8 @@ function buildHtml(charts: FunctionChart[], isAps145: boolean): string {
         `img-src data: blob:`,          // Mermaid SVG diagrams
     ].join('; ');
 
-    const emptyMsg = isAps145
-        ? 'No APS145 functions found in this file.'
-        : 'No functions found in this file.';
     const bodyContent = charts.length === 0
-        ? `<p class="empty">${emptyMsg}</p>`
+        ? `<p class="empty">No functions found in this file.</p>`
         : charts.map(c => chartBlock(c)).join('\n');
 
     return `<!DOCTYPE html>

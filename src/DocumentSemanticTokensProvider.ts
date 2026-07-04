@@ -3,7 +3,7 @@ import { TokenInterface, IndexInterface } from "./interfaces";
 import { tokenCodes } from "./tokenTypes";
 import { FileDirectives, parseDirectives } from "./FileDirectiveParser";
 import { resolveStandard } from "./standards";
-import { Config } from "./Config";
+import { mergeIndexes } from "./Config";
 
 /**
  * Per-line comment state, precomputed by {@link DocumentSemanticTokensProvider.buildCommentStates}.
@@ -76,7 +76,7 @@ export class DocumentSemanticTokensProvider implements vscode.DocumentSemanticTo
             return cached.index;
         }
 
-        const index = await this._buildIndex(document, directives);
+        const index = this._buildIndex(directives);
         this._cache.set(uriKey, { fingerprint, index });
         return index;
     }
@@ -85,20 +85,16 @@ export class DocumentSemanticTokensProvider implements vscode.DocumentSemanticTo
      * Builds the merged effective index from all config sources.
      *
      * Merge order (lowest → highest priority):
-     * 1. Built-in standard keywords (`@standard:` directive)
+     * 1. Built-in standard keywords (`@<standard>` directive)
      * 2. `baseIndex` (global `~/.pseudoconfig` + workspace config, set by extension.ts)
-     * 3. Each `@extend:` file's `custom` index, in listed order
      */
-    private async _buildIndex(
-        document: vscode.TextDocument,
-        directives: FileDirectives
-    ): Promise<IndexInterface> {
+    private _buildIndex(directives: FileDirectives): IndexInterface {
         const layers: IndexInterface[] = [];
 
         if (directives.standard !== undefined) {
             const std = resolveStandard(directives.standard);
             if (std !== undefined) {
-                layers.push(std);
+                layers.push(std.keywords);
             }
             // Unknown standard name: silently skipped
         }
@@ -107,7 +103,7 @@ export class DocumentSemanticTokensProvider implements vscode.DocumentSemanticTo
             layers.push(this.baseIndex);
         }
 
-        return Config.mergeIndexes(...layers);
+        return mergeIndexes(...layers);
     }
 
     /**
