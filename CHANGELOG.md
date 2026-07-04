@@ -1,5 +1,11 @@
 # Change Log
 
+## Unreleased
+
+**Customisable keyword colours (#2):**
+- New `semanticTokenScopes` contribution maps the extension's semantic `keyword` tokens to TextMate scopes (`keyword.control.pseudocode` / `keyword.control.aps145`), so colour-theme and user `tokenColorCustomizations` rules apply to semantically highlighted keywords too
+- New README section "Customising Keyword Colours" documenting `editor.semanticTokenColorCustomizations` (including per-language rules) and `editor.tokenColorCustomizations` with a table of the extension's commonly customised scopes
+
 ## 0.6.0
 
 **Extensible standards registry (simplified architecture):**

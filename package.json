@@ -64,6 +64,24 @@
                 "path": "./syntaxes/aps145.tmLanguage.json"
             }
         ],
+        "semanticTokenScopes": [
+            {
+                "language": "pseudocode",
+                "scopes": {
+                    "keyword": [
+                        "keyword.control.pseudocode"
+                    ]
+                }
+            },
+            {
+                "language": "aps145-pseudocode",
+                "scopes": {
+                    "keyword": [
+                        "keyword.control.aps145"
+                    ]
+                }
+            }
+        ],
         "snippets": [
             {
                 "language": "pseudocode",

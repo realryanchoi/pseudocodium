@@ -291,6 +291,76 @@ Custom keyword names may contain letters, underscores, and digits (e.g. `my_func
 
 ---
 
+### Customising Keyword Colours
+
+All of the extension's highlighting can be recoloured with standard VS Code / VSCodium settings — no config file required.
+
+#### Semantic keywords (standards + `.pseudoconfig` keywords)
+
+Keywords highlighted through a standard (`@aps145`, `@default`, `@generic`) or a `.pseudoconfig` file are emitted as the semantic token type `keyword`. Recolour them in `settings.json` with:
+
+```json
+{
+    "editor.semanticTokenColorCustomizations": {
+        "rules": {
+            "keyword": { "foreground": "#C586C0", "bold": true }
+        }
+    }
+}
+```
+
+To scope the rule to pseudocode only (so other languages keep their theme colours), qualify it by language:
+
+```json
+{
+    "editor.semanticTokenColorCustomizations": {
+        "rules": {
+            "keyword:pseudocode": { "foreground": "#4EC9B0" },
+            "keyword:aps145-pseudocode": { "foreground": "#DCDCAA" }
+        }
+    }
+}
+```
+
+#### Grammar (TextMate) scopes
+
+Highlighting that comes from the built-in grammars can be recoloured per scope with `editor.tokenColorCustomizations`:
+
+```json
+{
+    "editor.tokenColorCustomizations": {
+        "textMateRules": [
+            {
+                "scope": "keyword.control.pseudocode",
+                "settings": { "foreground": "#FF79C6", "fontStyle": "bold" }
+            },
+            {
+                "scope": "keyword.control.decision.aps145",
+                "settings": { "foreground": "#8BE9FD" }
+            }
+        ]
+    }
+}
+```
+
+Commonly customised scopes:
+
+| Scope | What it colours |
+|---|---|
+| `keyword.control.pseudocode` | Default-dialect keywords (`if`, `while`, `return`, …) |
+| `keyword.operator.logical.pseudocode` | `and`, `or`, `not`, `&&`, `\|\|`, `!` |
+| `storage.type.function.pseudocode` | `function` / `procedure` |
+| `string.quoted.double.pseudocode` | Strings |
+| `keyword.control.aps145` | APS145 statement keywords (`DECLARE`, `ASSIGN`, `DISPLAY`, …) |
+| `keyword.control.decision.aps145` | APS145 decision starters (`Is`, `Does`, `What`, …) |
+| `constant.numeric.step.aps145` | APS145 step numbers (`1.`, `2.`) |
+| `support.function.builtin.aps145` | APS145 collection methods (`.ADD`, `.NEXT`, …) |
+| `variable.other.interpolated.aps145` | `<varName>` interpolation |
+
+Use the **Developer: Inspect Editor Tokens and Scopes** command to discover the scope under the cursor.
+
+---
+
 ### Adding Your Own Standard
 
 If custom keywords in `.pseudoconfig` aren't enough — say you want your standard to have its own flowchart parsing or ship as part of the extension — everything that defines a standard lives in **one registry entry** in [`src/standards.ts`](src/standards.ts):
