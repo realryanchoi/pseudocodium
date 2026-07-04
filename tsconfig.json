@@ -9,5 +9,6 @@
         "noUnusedLocals": true,
         "noImplicitReturns": true,
         "esModuleInterop": true
-    }
+    },
+    "include": ["src"]
 }

@@ -1,0 +1,19 @@
+{
+    "compilerOptions": {
+        "target": "esnext",
+        "module": "commonjs",
+        "moduleResolution": "node",
+        "outDir": "../out-test",
+        "rootDir": "..",
+        "strict": true,
+        "esModuleInterop": true,
+        "types": ["node"]
+    },
+    "include": [
+        "**/*.ts",
+        "../src/mermaid/**/*.ts",
+        "../src/standards.ts",
+        "../src/FileDirectiveParser.ts",
+        "../src/interfaces.ts"
+    ]
+}
