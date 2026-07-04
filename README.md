@@ -10,25 +10,16 @@ Compatible with **VSCodium** and VSCode. Published on the [Open VSX Registry](ht
 
 ---
 
-## What's New in v0.5.0
+## What's New in v0.6.0
 
-**APS145 textbook conformance:**
-- Bare `DECLARE:` (vars on continuation lines) and `INITIALIZE` are now recognised — no more requirement to attach a type to every DECLARE
-- Decision-question vocabulary expanded to the full textbook set (`Is`, `Are`, `Was`, `Do`, `Does`, `Did`, `Has`, `Have`, `Should`, `Can`, `What`, `Which`, `Keep`, `Continue`, …)
-- Nested decisions render correctly to any depth — required for textbook examples with 4+ levels of nesting and for nested `IF/ELSE IF/ELSE` inside loops
-- `REPEAT: from Step #N.A.M` — nested step-path targets are supported, not just integers
+- **One-file extensibility** — each pseudocode standard (keywords + flowchart parser) is now a single registry entry in `src/standards.ts`; see [Adding Your Own Standard](#adding-your-own-standard)
+- **`@generic` directive** now works alongside `@aps145` and `@default`
+- **APS145 custom data structures** — `Data Structures:` blocks are parsed, dependency-ordered, and rendered as their own chart in the flowchart preview
+- **Grammar fixes** — `then`, `elseif`, `throw`, `finally`, `until`, `mod`, `div` and more are highlighted; `!`, `&&`, `||` now actually highlight; single-quoted strings supported
+- **Fixed** the `do`/`end` auto-closing bug that fired inside identifiers like `doSomething`
+- **Test suite** — `npm test` runs 28 unit tests with Node's built-in test runner
 
-**Standard-compliant flowcharts:**
-- `DECLARE` now renders inside the flow (rectangle right after Start), matching the APS145 textbook diagrams
-- Start node labelled `Start: functionName` (squashed-oval stadium shape)
-- Comparison operators (`<`, `>`) survive escaping instead of getting eaten by interpolation rules
-
-**Built-in vocabulary:**
-- Grammar now highlights `NOW`, `EMPTY`, `EMPTY COLLECTION`, `CONSTANT`, date-part selectors (`::Year`, `::Date`, `::Hour`, …), and the full set of collection methods (`.ADD`, `.FIRST`, `.NEXT`, `.AT`, `.COUNT`, `.DELETE`, `.REPLACE_AT`, …)
-
-**New examples and snippets:**
-- Reference docs added under `examples/aps145/`: pseudocode template, worked Pet Shelter example, flowchart template, flowchart construct gallery
-- New snippets: `apsmain`, `apsdocblock`, `apsinitialize`, `apsif`, `apsifelse`, `apswhich`, `apsloop`, `apsdoloop`, `apscallreturn`, `apsstruct`, `apsreturn`
+See [CHANGELOG.md](CHANGELOG.md) for full details.
 
 ---
 
@@ -206,6 +197,20 @@ All snippets have uppercase variants prefixed with `u` (e.g. `uif`, `ufor`, `ufu
 
 ---
 
+### Flowchart Preview
+
+Run **Pseudocodium: Preview Flowchart** from the Command Palette (or click the icon in the editor title bar) while a pseudocode file is open. The extension parses the file and renders one [Mermaid.js](https://mermaid.js.org/) flowchart per function in a side panel.
+
+- APS145 files (numbered steps, lettered branches, `REPEAT: from Step #N`) render with textbook symbol conventions: stadium Start/End, subroutine boxes for `CALL`, decision diamonds, and dashed loop-back edges.
+- Default/C-style files (`function ... do/end`, braces, or indentation) render `if`/`else if`/`else`, `while`, and `for`/`foreach` as decision diamonds with loop-back edges.
+- APS145 `Data Structures:` blocks render as a dedicated first chart, with dashed edges showing which structures reference which.
+
+The parser is selected by the file's `@<standard>` directive if present, otherwise by the file's language ID (`.aps`/`.aps145` → APS145), otherwise the default parser.
+
+> **Note:** the preview loads Mermaid.js from `cdn.jsdelivr.net`, so it requires network access.
+
+---
+
 ### Pseudocode Standards
 
 Pseudocodium includes built-in keyword sets for common pseudocode conventions. Declare a dialect at the top of your file to enable semantic highlighting for that standard's keywords without manually listing them in a config file.
@@ -214,7 +219,7 @@ Pseudocodium includes built-in keyword sets for common pseudocode conventions. D
 
 #### Declaring a Dialect
 
-Place `@aps145` or `@default` on the **first line** of your file:
+Place `@aps145`, `@default`, or `@generic` on the **first line** of your file:
 
 ```
 @aps145
@@ -239,6 +244,9 @@ end
 |---|---|---|
 | `@aps145` | `.aps`, `.aps145`, `.pseudo` | Statements: `DECLARE`, `INITIALIZE`, `ASSIGN`, `DISPLAY`, `CALL`, `RETURN`, `REPEAT`, `END`, `CONSTANT`. Decision starters: `Is`, `Are`, `Was`, `Were`, `Do`, `Does`, `Did`, `Has`, `Have`, `Had`, `Should`, `Shall`, `Can`, `Could`, `Will`, `Would`, `May`, `Might`, `Must`, `What`, `Which`, `Who`, `Where`, `When`, `Why`, `How`, `Keep`, `Continue`. Built-ins: `NOW`, `EMPTY`, `COLLECTION`, `TRUE`, `FALSE`, `NULL` |
 | `@default` | `.pseudo` | `IF`, `THEN`, `ELSE`, `WHILE`, `FOR`, `FOREACH`, `FUNCTION`, `PROCEDURE`, `RETURN`, `CLASS`, `TRUE`, `FALSE`, `NULL`, `AND`, `OR`, `NOT`, `INPUT`, `OUTPUT`, and more |
+| `@generic` | `.pseudo` | A minimal language-agnostic set: `IF`, `ELSE`, `END`, `WHILE`, `FOR`, `FOREACH`, `RETURN`, `FUNCTION`, `INPUT`, `OUTPUT`, `AND`, `OR`, `NOT`, `TRUE`, `FALSE`, `NULL` |
+
+The directive must be alone on the line with no leading whitespace, within the first 5 lines of the file. If it appears more than once, the last one wins. Unknown names are ignored.
 
 #### Keyword Merge Order
 
@@ -283,11 +291,43 @@ Custom keyword names may contain letters, underscores, and digits (e.g. `my_func
 
 ---
 
+### Adding Your Own Standard
+
+If custom keywords in `.pseudoconfig` aren't enough — say you want your standard to have its own flowchart parsing or ship as part of the extension — everything that defines a standard lives in **one registry entry** in [`src/standards.ts`](src/standards.ts):
+
+```ts
+export const STANDARDS: Record<string, PseudocodeStandard> = {
+    // ...existing standards...
+    mystandard: {
+        description: "My course's pseudocode conventions",
+        keywords: {
+            keyword: ["BEGIN", "FINISH", "SHOW", "ASK", /* ... */],
+        },
+        // Reuse an existing parser, or write your own
+        // (text: string) => ParsedDocument — see src/mermaid/ParsedTypes.ts
+        parse: parseDefaultDocument,
+    },
+};
+```
+
+Registering the entry is the whole job. Automatically, with no other files to touch:
+
+- `@mystandard` at the top of a file activates the standard (the directive parser accepts any `@name` and validates it against the registry)
+- The `keywords` set drives semantic highlighting for files carrying the directive
+- **Preview Flowchart** uses your `parse` function for those files
+- Both TextMate grammars already highlight any `@name` directive
+
+For the parser, most keyword-style standards can simply reuse `parseDefaultDocument` (handles `function`/`if`/`else`/`while`/`for` with `do...end`, braces, or indentation). Write a custom parser only if your standard has unusual structure — `Aps145Parser.ts` (numbered steps, lettered branches) is a worked example. Parsers are plain functions from text to `ParsedDocument` with no VS Code dependencies, so they're easy to unit-test; see `test/` for examples and run them with `npm test`.
+
+Optionally, add a TextMate grammar (`syntaxes/*.tmLanguage.json` + a `grammars` entry in `package.json`) if you want highlighting that doesn't depend on semantic tokens being enabled.
+
+---
+
 ## Known Bugs & Limitations
 
-- `do`/`end` autoclosing triggers inside variable names (e.g. typing `doSomething` may insert an unwanted `end`).
-- Single-quoted strings are not stripped before custom keyword matching, so a custom keyword that appears inside a single-quoted string may still be highlighted.
+- Single-quoted strings are not stripped before *custom* keyword matching (`cleanText` only handles `"..."`), so a custom keyword inside a single-quoted string may still be semantically highlighted. This is deliberate for now: treating every `'` as a string delimiter would break on apostrophes in prose-style pseudocode (e.g. `Is the user's input valid?`).
 - **Flowchart preview requires network access** — the webview loads [Mermaid.js](https://mermaid.js.org/) from `cdn.jsdelivr.net`. The preview will not render in offline environments.
+- `do`/`end` blocks are not auto-closed (this previously misfired inside identifiers like `doSomething`); use the `*do` snippets (`ifdo`, `functiondo`, …) to scaffold `do...end` blocks. Bracket matching and auto-indentation for `do`/`end` still work.
 
 ---
 
@@ -299,15 +339,14 @@ The following improvements are planned or desirable for future releases.
 
 - **Config hot-reload** — watch the config file for changes with `fs.watch` and re-register the provider automatically, rather than requiring a manual extension reload.
 - **Config validation** — validate `.pseudoconfig` against a schema and surface actionable error messages in VSCode's output panel when the file is malformed.
-- **Fix `do`/`end` autoclosing in identifiers** — improve the `wordPattern` or autoclosing conditions in `language-configuration.json` so that `do` is not autoclosed when it appears mid-word.
-- **Test suite** — add unit tests for the parsers (`Aps145Parser`, `DefaultParser`, `MermaidGenerator`) and core functions (`cleanText`, `buildCommentStates`, `extractTokens`) using `@vscode/test-electron` or a lightweight test runner.
-- **CI/CD** — add a GitHub Actions workflow to type-check, build, and publish to Open VSX on tagged releases via `ovsx`.
+- **CI/CD** — add a GitHub Actions workflow to type-check, build, run `npm test`, and publish to Open VSX on tagged releases via `ovsx`.
+- **Provider-level tests** — the parsers and generators are covered by `npm test`; the VS Code-dependent pieces (`DocumentSemanticTokensProvider`'s `cleanText`, `buildCommentStates`, `extractTokens`) still need coverage via `@vscode/test-electron` or a vscode API stub.
 
 ### Medium priority
 
 - **Bundle with esbuild** — replace raw `tsc` output with a single esbuild bundle to reduce install size and improve activation time.
 - **Bundle Mermaid locally** — the flowchart webview currently loads Mermaid from `cdn.jsdelivr.net`, which requires network access. Bundling Mermaid as a local asset would enable offline use.
-- **Single-quoted string support** — extend `cleanText()` and the TextMate grammar to handle single-quoted strings, so custom keywords inside them are not highlighted.
+- **Single-quoted string support in semantic matching** — the default TextMate grammar now highlights single-quoted strings, but `cleanText()` still only strips double-quoted ones (see Known Bugs for why this is nontrivial: apostrophes in prose).
 - **Additional semantic token types** — currently only `"keyword"` is supported in `.pseudoconfig`. Adding `"type"`, `"function"`, `"variable"`, and `"class"` scopes would allow much richer custom highlighting.
 
 ### Low priority / future ideas
@@ -321,6 +360,15 @@ The following improvements are planned or desirable for future releases.
 ## Release Notes
 
 See [CHANGELOG.md](CHANGELOG.md) for the full history.
+
+### 0.6.0
+
+- Extensible standards registry: keywords + flowchart parser per standard live in one `STANDARDS` entry; `@<name>` directive, highlighting, and preview all follow automatically
+- `@generic` directive now reachable
+- APS145 custom data structures parsed, dependency-ordered, and rendered as a dedicated chart
+- Default grammar: more keywords (`then`, `elseif`, `throw`, `finally`, `until`, `mod`, `div`, …), working `!`/`&&`/`||` highlighting, single-quoted strings
+- Fixed `do`/`end` auto-closing firing inside identifiers
+- `npm test` unit-test suite (Node built-in test runner)
 
 ### 0.5.0
 

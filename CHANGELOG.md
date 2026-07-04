@@ -1,5 +1,36 @@
 # Change Log
 
+## 0.6.0
+
+**Extensible standards registry (simplified architecture):**
+- All knowledge about a pseudocode standard now lives in a single `PseudocodeStandard` entry in `src/standards.ts`: its keywords for semantic highlighting **and** its flowchart parser. Adding a new standard is now a one-file change — the `@<name>` directive, semantic highlighting, and flowchart preview all pick it up automatically (see "Adding Your Own Standard" in the README)
+- The `@generic` directive now works (the `generic` keyword set existed before but was unreachable — the directive regex only accepted `@aps145`/`@default`)
+- Directive parsing accepts any `@name`; unknown names are ignored. Both TextMate grammars highlight any `@name` directive, so new standards need no grammar edits
+- Flowchart preview dispatches to the parser registered for the file's directive (falling back to language ID, then the default parser)
+
+**Custom data structures (APS145):**
+- `Data Structures:` blocks and inline structure definitions (`Name` header + `- attribute` lines) are parsed, deduplicated, and dependency-ordered (topological sort; circular references are reported as errors)
+- Structures render as a dedicated "Data Structures" chart before the function flowcharts, with dashed dependency edges between structures
+- Attributes support `(type: OtherStructure)` references and free-form `(note)` annotations
+- Function `Description/Purpose:` doc blocks are parsed (purpose / Argument(s) / Return Value) and can be re-emitted in canonical textbook format via the new `PseudocodeGenerator`
+
+**Test suite:**
+- New `npm test` suite (Node's built-in test runner, no extra dependencies) covering the standards registry, directive parsing, structure collection/ordering, Mermaid generation, and pseudocode round-tripping
+
+**Grammar fixes and improvements (default/C-style):**
+- New keywords highlighted: `then`, `elseif`/`elif`, `throw`, `finally`, `until`, `repeat`, `declare`, `new`, `default`, `begin`, `mod`, `div`
+- `!`, `&&`, `||` operators are now actually highlighted (the previous pattern wrapped them in word boundaries, which never match punctuation)
+- Single-quoted strings are highlighted, with escape sequences
+- Removed two dead `variable.parameter` rules whose lookbehinds could only ever match single-character function names
+
+**Fixed:**
+- `do`/`end` auto-closing no longer fires while typing identifiers that start with `do` (e.g. `doSomething`); use the `*do` snippets for do...end scaffolding. `do`/`end` still participate in bracket matching and indentation
+
+**Internal simplification:**
+- `Config` callback-class replaced by two plain functions (`loadConfigFile`, `mergeIndexes`); extension activation is now straightforwardly async
+- Merged the two nearly identical Mermaid edge-emission paths (`emitBlock`/`emitBranchSteps`) into one
+- ~90 lines of duplicated or dead code removed
+
 ## 0.5.0
 
 **APS145 textbook conformance:**
