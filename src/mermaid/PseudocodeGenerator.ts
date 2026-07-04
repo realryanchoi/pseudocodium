@@ -28,8 +28,11 @@ export const RULE = '-'.repeat(64);
 // ---------------------------------------------------------------------------
 
 function formatAttribute(attr: ParsedAttribute): string {
-    if (attr.structType) { return `- ${attr.name} (type: ${attr.structType})`; }
-    if (attr.note)       { return `- ${attr.name} (${attr.note})`; }
+    if (attr.structType) {
+        const kind = attr.collection ? 'Collection of type' : 'type';
+        return `- ${attr.name} (${kind}: ${attr.structType})`;
+    }
+    if (attr.note) { return `- ${attr.name} (${attr.note})`; }
     return `- ${attr.name}`;
 }
 

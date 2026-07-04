@@ -37,6 +37,30 @@ test('parseAttribute: type annotation is case-insensitive on the keyword', () =>
     });
 });
 
+test('parseAttribute: collection annotation recognised', () => {
+    assert.deepEqual(parseAttribute('grades (Collection of type: Grade)'), {
+        name: 'grades',
+        structType: 'Grade',
+        collection: true,
+    });
+});
+
+test('parseAttribute: collection annotation is case-insensitive', () => {
+    assert.deepEqual(parseAttribute('grades (collection of type: Grade)'), {
+        name: 'grades',
+        structType: 'Grade',
+        collection: true,
+    });
+});
+
+test('parseAttribute: collection of a primitive type', () => {
+    assert.deepEqual(parseAttribute('scores (Collection of type: float)'), {
+        name: 'scores',
+        structType: 'float',
+        collection: true,
+    });
+});
+
 // ---------------------------------------------------------------------------
 // collectStructures
 // ---------------------------------------------------------------------------
@@ -145,6 +169,24 @@ Beta
 - b
 `);
     assert.deepEqual(ordered.map(s => s.name), ['Alpha', 'Beta']);
+});
+
+test('collection reference orders the element structure before its user', () => {
+    const text = `@aps145
+---
+Data Structures:
+
+ClassRoster
+- courseCode
+- students (Collection of type: Student)
+
+Student
+- studentID
+- name
+---
+`;
+    const ordered = collectAndOrderStructures(text);
+    assert.deepEqual(ordered.map(s => s.name), ['Student', 'ClassRoster']);
 });
 
 test('circular structure reference is rejected', () => {

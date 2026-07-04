@@ -203,7 +203,7 @@ Run **Pseudocodium: Preview Flowchart** from the Command Palette (or click the i
 
 - APS145 files (numbered steps, lettered branches, `REPEAT: from Step #N`) render with textbook symbol conventions: stadium Start/End, subroutine boxes for `CALL`, decision diamonds, and dashed loop-back edges.
 - Default/C-style files (`function ... do/end`, braces, or indentation) render `if`/`else if`/`else`, `while`, and `for`/`foreach` as decision diamonds with loop-back edges.
-- APS145 `Data Structures:` blocks render as a dedicated first chart, with dashed edges showing which structures reference which.
+- APS145 `Data Structures:` blocks render as a dedicated first chart, with dashed edges showing which structures reference which. Attributes may reference other structures (`(type: X)`) or collections (`(Collection of type: X)`) — both draw dependency edges when the element type is a custom structure.
 
 The parser is selected by the file's `@<standard>` directive if present, otherwise by the file's language ID (`.aps`/`.aps145` → APS145), otherwise the default parser.
 

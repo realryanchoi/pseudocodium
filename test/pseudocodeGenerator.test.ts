@@ -69,6 +69,23 @@ NameInfo
 // Ordering: structures block precedes the first function's doc block.
 // ---------------------------------------------------------------------------
 
+test('collection attribute round-trips in canonical form', () => {
+    const doc = parseDocument(`@aps145
+---
+Data Structures:
+ClassRoster
+- courseCode
+- students (Collection of type: Student)
+Student
+- studentID
+---
+`);
+    const block = formatStructuresBlock(doc.structures);
+    assert.ok(block.includes('- students (Collection of type: Student)'));
+    // Element structure is defined before the roster that collects it.
+    assert.ok(block.indexOf('Student\n- studentID') < block.indexOf('ClassRoster'));
+});
+
 test('Data Structures block appears before the first Description/Purpose block', () => {
     const doc = parseDocument(`@aps145
 ---

@@ -122,6 +122,25 @@ main()
     assert.ok(chart.includes('-. REPEAT .-> main_s2'));
 });
 
+test('collection attribute draws a dependency edge to the element structure (issue #6)', () => {
+    const doc = parseDocument(`@aps145
+---
+Data Structures:
+Student
+- studentID
+ClassRoster
+- students (Collection of type: Student)
+---
+
+Main ()
+1. End
+`);
+    const structChart = generateMermaid(doc)[0].mermaid;
+    assert.ok(structChart.includes('- students (Collection of type: Student)'));
+    assert.ok(structChart.includes('struct_ClassRoster -.'));
+    assert.ok(structChart.includes('.-> struct_Student'));
+});
+
 test('no structures -> no Data Structures chart', () => {
     const doc = parseDocument(`@aps145
 Main ()

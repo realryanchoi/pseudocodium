@@ -34,9 +34,16 @@ export interface ParsedAttribute {
     name: string;
     /**
      * Name of another structure when this attribute is itself a structure
-     * type (rendered as `(type: OtherStructure)`).
+     * type (rendered as `(type: OtherStructure)`) or a collection of one
+     * (rendered as `(Collection of type: OtherStructure)`).
      */
     structType?: string;
+    /**
+     * True when the attribute is a collection (`Collection of type: X`).
+     * The element type is in structType; it may name another structure or
+     * a primitive (`Collection of type: string`).
+     */
+    collection?: boolean;
     /** Free-form descriptive note (rendered as `(note)`), when not a type. */
     note?: string;
 }

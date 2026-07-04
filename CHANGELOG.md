@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**APS145 collections (#6):**
+- `Collection of type: X` attribute annotations in `Data Structures:` blocks are now parsed as typed references (previously treated as free-form notes)
+- When the element type is itself a custom structure, the structures chart draws a dashed dependency edge and dependency ordering places the element structure before the collection's owner
+- Collections of primitive element types (`Collection of type: string`) are supported; they simply carry no dependency edge
+- Canonical pseudocode re-emission (`PseudocodeGenerator`) round-trips `(Collection of type: X)` annotations verbatim
+
 **Fixed — nested repeats (#3):**
 - Nested loops (`while`/`for` inside another loop or an `if`) in default/C-style pseudocode now draw their loop-back edge to the real nested decision node. Previously the `DefaultParser`'s function-global step numbers were converted verbatim to top-level node IDs, so the dashed REPEAT edge pointed at a phantom node
 - REPEAT targets are now resolved against the parsed step tree: exact step-path match first (APS145 `#N.A.M` absolute paths), then unique step-number match anywhere in the function, then the previous verbatim conversion as a last resort

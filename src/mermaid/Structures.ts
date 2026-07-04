@@ -24,6 +24,9 @@ import type { ParsedAttribute, ParsedStructure } from './ParsedTypes';
 /** Parenthetical of the form `type: SomeStructure` (case-insensitive). */
 const TYPE_ANNOTATION_RE = /^type\s*:\s*([A-Za-z_][A-Za-z0-9_]*)\s*$/i;
 
+/** Parenthetical of the form `Collection of type: SomeType` (case-insensitive). */
+const COLLECTION_ANNOTATION_RE = /^Collection\s+of\s+type\s*:\s*([A-Za-z_][A-Za-z0-9_]*)\s*$/i;
+
 /** A structure header: a bare identifier alone on its line. */
 const STRUCT_HEADER_RE = /^([A-Za-z_][A-Za-z0-9_]*)\s*$/;
 
@@ -36,6 +39,8 @@ const ATTRIBUTE_RE = /^-\s*(.+)$/;
  *   "firstName"                     -> { name: 'firstName' }
  *   "nickname (short version...)"   -> { name: 'nickname', note: 'short version...' }
  *   "name (type: NameInfo)"         -> { name: 'name', structType: 'NameInfo' }
+ *   "grades (Collection of type: Grade)"
+ *                                   -> { name: 'grades', structType: 'Grade', collection: true }
  */
 export function parseAttribute(body: string): ParsedAttribute | null {
     const m = body.trim().match(/^([A-Za-z_][A-Za-z0-9_]*)\s*(?:\((.*)\))?\s*$/);
@@ -44,8 +49,12 @@ export function parseAttribute(body: string): ParsedAttribute | null {
     const attr: ParsedAttribute = { name: m[1] };
     const paren = m[2]?.trim();
     if (paren) {
+        const collM = paren.match(COLLECTION_ANNOTATION_RE);
         const typeM = paren.match(TYPE_ANNOTATION_RE);
-        if (typeM) {
+        if (collM) {
+            attr.structType = collM[1];
+            attr.collection = true;
+        } else if (typeM) {
             attr.structType = typeM[1];
         } else {
             attr.note = paren;

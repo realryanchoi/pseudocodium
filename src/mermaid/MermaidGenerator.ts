@@ -66,8 +66,11 @@ function generateStructuresChart(structures: ParsedStructure[]): string {
     for (const struct of structures) {
         const id = nodeId('struct', struct.name);
         const attrLines = struct.attributes.map(a => {
-            if (a.structType) { return `- ${a.name} (type: ${a.structType})`; }
-            if (a.note)       { return `- ${a.name} (${a.note})`; }
+            if (a.structType) {
+                const kind = a.collection ? 'Collection of type' : 'type';
+                return `- ${a.name} (${kind}: ${a.structType})`;
+            }
+            if (a.note) { return `- ${a.name} (${a.note})`; }
             return `- ${a.name}`;
         });
         const label = escLabel([struct.name, ...attrLines].join('\n')).replace(/\n/g, '<br/>');
