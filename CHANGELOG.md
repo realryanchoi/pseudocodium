@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Offline flowchart preview (#4):**
+- Mermaid.js (v11.16.0, UMD build) is now bundled with the extension under `media/` and loaded from disk via the webview URI API — the flowchart preview no longer needs network access
+- Webview Content Security Policy tightened: scripts run only with the per-render nonce (the `cdn.jsdelivr.net` allowance is gone)
+
 **Customisable keyword colours (#2):**
 - New `semanticTokenScopes` contribution maps the extension's semantic `keyword` tokens to TextMate scopes (`keyword.control.pseudocode` / `keyword.control.aps145`), so colour-theme and user `tokenColorCustomizations` rules apply to semantically highlighted keywords too
 - New README section "Customising Keyword Colours" documenting `editor.semanticTokenColorCustomizations` (including per-language rules) and `editor.tokenColorCustomizations` with a table of the extension's commonly customised scopes

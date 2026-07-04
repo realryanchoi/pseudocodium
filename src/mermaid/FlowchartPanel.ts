@@ -20,7 +20,7 @@ export class FlowchartPanel {
     // Public static entry point
     // ---------------------------------------------------------------------------
 
-    static createOrShow(text: string, languageId: string): void {
+    static createOrShow(text: string, languageId: string, extensionUri: vscode.Uri): void {
         const column = vscode.window.activeTextEditor
             ? vscode.ViewColumn.Beside
             : vscode.ViewColumn.One;
@@ -37,19 +37,25 @@ export class FlowchartPanel {
             { viewColumn: column, preserveFocus: true },
             {
                 enableScripts: true,
-                // No local resource roots needed; Mermaid is loaded from CDN.
-                localResourceRoots: [],
+                // Mermaid is bundled with the extension (media/mermaid.min.js)
+                // so the preview works offline.
+                localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'media')],
             },
         );
 
-        FlowchartPanel._instance = new FlowchartPanel(panel, text, languageId);
+        FlowchartPanel._instance = new FlowchartPanel(panel, text, languageId, extensionUri);
     }
 
     // ---------------------------------------------------------------------------
     // Constructor / disposal
     // ---------------------------------------------------------------------------
 
-    private constructor(panel: vscode.WebviewPanel, text: string, languageId: string) {
+    private constructor(
+        panel: vscode.WebviewPanel,
+        text: string,
+        languageId: string,
+        private readonly _extensionUri: vscode.Uri,
+    ) {
         this._panel = panel;
         this._update(text, languageId);
         this._panel.onDidDispose(() => this.dispose(), null, this._disposables);
@@ -75,7 +81,10 @@ export class FlowchartPanel {
             ?? (languageId === 'aps145-pseudocode' ? STANDARDS.aps145 : STANDARDS.default);
 
         const charts = generateMermaid(standard.parse(text));
-        this._panel.webview.html = buildHtml(charts);
+        const mermaidUri = this._panel.webview.asWebviewUri(
+            vscode.Uri.joinPath(this._extensionUri, 'media', 'mermaid.min.js'),
+        );
+        this._panel.webview.html = buildHtml(charts, mermaidUri.toString());
     }
 }
 
@@ -91,15 +100,15 @@ function escapeHtml(s: string): string {
         .replace(/"/g, '&quot;');
 }
 
-function buildHtml(charts: FunctionChart[]): string {
+function buildHtml(charts: FunctionChart[], mermaidSrc: string): string {
     const nonce = crypto.randomBytes(16).toString('hex');
 
     // Content Security Policy:
-    //   - Scripts only from CDN (Mermaid) and inline with nonce
+    //   - Scripts only with our nonce (bundled Mermaid + inline init)
     //   - Styles inline only (VS Code theme variables need inline style)
     const csp = [
         `default-src 'none'`,
-        `script-src 'nonce-${nonce}' https://cdn.jsdelivr.net`,
+        `script-src 'nonce-${nonce}'`,
         `style-src 'unsafe-inline'`,
         `img-src data: blob:`,          // Mermaid SVG diagrams
     ].join('; ');
@@ -160,8 +169,8 @@ function buildHtml(charts: FunctionChart[]): string {
 <body>
     <h1>Pseudocode Flowchart</h1>
     ${bodyContent}
-    <script type="module" nonce="${nonce}">
-        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    <script nonce="${nonce}" src="${mermaidSrc}"></script>
+    <script nonce="${nonce}">
         const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
         // VS Code injects a data-vscode-theme-kind attribute on <body>
         const themeKind = document.body.dataset.vscodeThemeKind ?? '';

@@ -207,7 +207,7 @@ Run **Pseudocodium: Preview Flowchart** from the Command Palette (or click the i
 
 The parser is selected by the file's `@<standard>` directive if present, otherwise by the file's language ID (`.aps`/`.aps145` → APS145), otherwise the default parser.
 
-> **Note:** the preview loads Mermaid.js from `cdn.jsdelivr.net`, so it requires network access.
+> **Offline-friendly:** Mermaid.js is bundled with the extension, so the preview works without network access.
 
 ---
 
@@ -396,7 +396,6 @@ Optionally, add a TextMate grammar (`syntaxes/*.tmLanguage.json` + a `grammars` 
 ## Known Bugs & Limitations
 
 - Single-quoted strings are not stripped before *custom* keyword matching (`cleanText` only handles `"..."`), so a custom keyword inside a single-quoted string may still be semantically highlighted. This is deliberate for now: treating every `'` as a string delimiter would break on apostrophes in prose-style pseudocode (e.g. `Is the user's input valid?`).
-- **Flowchart preview requires network access** — the webview loads [Mermaid.js](https://mermaid.js.org/) from `cdn.jsdelivr.net`. The preview will not render in offline environments.
 - `do`/`end` blocks are not auto-closed (this previously misfired inside identifiers like `doSomething`); use the `*do` snippets (`ifdo`, `functiondo`, …) to scaffold `do...end` blocks. Bracket matching and auto-indentation for `do`/`end` still work.
 
 ---
@@ -415,7 +414,6 @@ The following improvements are planned or desirable for future releases.
 ### Medium priority
 
 - **Bundle with esbuild** — replace raw `tsc` output with a single esbuild bundle to reduce install size and improve activation time.
-- **Bundle Mermaid locally** — the flowchart webview currently loads Mermaid from `cdn.jsdelivr.net`, which requires network access. Bundling Mermaid as a local asset would enable offline use.
 - **Single-quoted string support in semantic matching** — the default TextMate grammar now highlights single-quoted strings, but `cleanText()` still only strips double-quoted ones (see Known Bugs for why this is nontrivial: apostrophes in prose).
 - **Additional semantic token types** — currently only `"keyword"` is supported in `.pseudoconfig`. Adding `"type"`, `"function"`, `"variable"`, and `"class"` scopes would allow much richer custom highlighting.
 

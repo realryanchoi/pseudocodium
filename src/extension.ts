@@ -51,7 +51,11 @@ export async function activate(context: vscode.ExtensionContext) {
                 vscode.window.showWarningMessage("Open a pseudocode file first.");
                 return;
             }
-            FlowchartPanel.createOrShow(editor.document.getText(), editor.document.languageId);
+            FlowchartPanel.createOrShow(
+                editor.document.getText(),
+                editor.document.languageId,
+                context.extensionUri
+            );
         })
     );
 }
