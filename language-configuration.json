@@ -12,14 +12,16 @@
         ["(", ")"],
         ["do", "end"]
     ],
-    // symbols that are auto closed when typing
+    // symbols that are auto closed when typing.
+    // Note: do/end is deliberately NOT auto-closed — typing an identifier
+    // starting with "do" (e.g. doSomething) would insert an unwanted "end".
+    // Use the *do snippets (ifdo, whiledo, functiondo, ...) for do...end blocks.
     "autoClosingPairs": [
         ["{", "}"],
         ["[", "]"],
         ["(", ")"],
         ["\"", "\""],
-        ["'", "'"],
-        {"open": "do", "close": "end", "notIn": ["string", "comment"]},
+        ["'", "'"]
     ],
     // symbols that that can be used to surround a selection
     "surroundingPairs": [

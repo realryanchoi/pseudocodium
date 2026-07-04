@@ -1,4 +1,5 @@
 @default
+// default grammar is C-like
 ---
 
 ---
