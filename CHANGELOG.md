@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Fixed — nested repeats (#3):**
+- Nested loops (`while`/`for` inside another loop or an `if`) in default/C-style pseudocode now draw their loop-back edge to the real nested decision node. Previously the `DefaultParser`'s function-global step numbers were converted verbatim to top-level node IDs, so the dashed REPEAT edge pointed at a phantom node
+- REPEAT targets are now resolved against the parsed step tree: exact step-path match first (APS145 `#N.A.M` absolute paths), then unique step-number match anywhere in the function, then the previous verbatim conversion as a last resort
+- Regression tests added for nested `while`-in-`while`, `while`-in-`if`, and APS145 nested `REPEAT: from Step #N.A.M`
+
 **Offline flowchart preview (#4):**
 - Mermaid.js (v11.16.0, UMD build) is now bundled with the extension under `media/` and loaded from disk via the webview URI API — the flowchart preview no longer needs network access
 - Webview Content Security Policy tightened: scripts run only with the per-render nonce (the `cdn.jsdelivr.net` allowance is gone)

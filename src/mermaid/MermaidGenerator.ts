@@ -159,6 +159,59 @@ function branchTerminates(branch: ParsedBranch): boolean {
 }
 
 // ---------------------------------------------------------------------------
+// REPEAT target resolution
+//
+// A repeat target may be an absolute step path ("2" or "2.A.2" — APS145
+// style) or a bare step number whose step actually lives nested inside a
+// branch ("4" from DefaultParser, whose step counter is global to the
+// function while node IDs are path-based). Resolution order:
+//   1. exact path match,
+//   2. unique step-number match anywhere in the tree,
+//   3. verbatim path-to-ID conversion (previous behaviour, last resort).
+// ---------------------------------------------------------------------------
+
+interface StepIdIndex {
+    byPath: Map<string, string>;
+    byNum:  Map<number, string[]>;
+}
+
+function indexStepIds(
+    steps:      ParsedStep[],
+    pathPrefix: string,
+    fnPrefix:   string,
+    index:      StepIdIndex,
+): void {
+    for (const step of steps) {
+        const stepPath = pathPrefix ? `${pathPrefix}.${step.stepNum}` : `${step.stepNum}`;
+        const stepId   = pathToId(fnPrefix, stepPath);
+        index.byPath.set(stepPath, stepId);
+        const ids = index.byNum.get(step.stepNum) ?? [];
+        ids.push(stepId);
+        index.byNum.set(step.stepNum, ids);
+        for (const branch of step.branches ?? []) {
+            indexStepIds(branch.steps, `${stepPath}.${branch.letter}`, fnPrefix, index);
+        }
+    }
+}
+
+function makeTargetResolver(fn: ParsedFunction, fnPrefix: string): (target: string) => string {
+    const index: StepIdIndex = { byPath: new Map(), byNum: new Map() };
+    indexStepIds(fn.steps, '', fnPrefix, index);
+
+    return (target: string): string => {
+        const exact = index.byPath.get(target);
+        if (exact) { return exact; }
+
+        if (/^\d+$/.test(target)) {
+            const ids = index.byNum.get(parseInt(target, 10));
+            if (ids && ids.length === 1) { return ids[0]; }
+        }
+
+        return pathToId(fnPrefix, target);
+    };
+}
+
+// ---------------------------------------------------------------------------
 // Chart generation
 // ---------------------------------------------------------------------------
 
@@ -166,6 +219,7 @@ function generateFunctionChart(fn: ParsedFunction): string {
     const fnPrefix = fn.name;
     const defs:  string[] = [];
     const edges: string[] = [];
+    const resolveTarget = makeTargetResolver(fn, fnPrefix);
 
     // Start node
     const startId  = nodeId(fnPrefix, 'start');
@@ -175,7 +229,7 @@ function generateFunctionChart(fn: ParsedFunction): string {
     // Emit the whole function body. The block emits its own node definitions
     // and connects entry → first step. There is no exit node; any final step
     // that needs an explicit terminator should be `End` in the source.
-    emitBlock(fn.steps, '', fnPrefix, startId, undefined, defs, edges);
+    emitBlock(fn.steps, '', fnPrefix, startId, undefined, defs, edges, resolveTarget);
 
     return ['flowchart TD', ...defs, ...edges].join('\n');
 }
@@ -190,6 +244,7 @@ function generateFunctionChart(fn: ParsedFunction): string {
  *                     or undefined when the caller already drew the entry edge
  *                     (a labelled edge from a decision diamond)
  * @param exitId     - Node that should receive flow after the last non-terminating step
+ * @param resolveTarget - Resolves a REPEAT target path/step-number to a node ID
  */
 function emitBlock(
     steps:      ParsedStep[],
@@ -199,6 +254,7 @@ function emitBlock(
     exitId:     string | undefined,
     defs:       string[],
     edges:      string[],
+    resolveTarget: (target: string) => string,
 ): void {
     if (steps.length === 0) {
         if (entryId && exitId) { edges.push(`    ${entryId} --> ${exitId}`); }
@@ -233,7 +289,7 @@ function emitBlock(
 
         if (step.type === 'repeat') {
             if (step.repeatTarget) {
-                const targetId = pathToId(fnPrefix, step.repeatTarget);
+                const targetId = resolveTarget(step.repeatTarget);
                 edges.push(`    ${stepId} -. REPEAT .-> ${targetId}`);
             }
             // No fall-through after REPEAT.
@@ -242,7 +298,7 @@ function emitBlock(
             // No outgoing edges from End.
 
         } else if (step.type === 'decision' && step.branches) {
-            emitDecisionEdges(step, stepId, stepPath, fnPrefix, nextId, defs, edges);
+            emitDecisionEdges(step, stepId, stepPath, fnPrefix, nextId, defs, edges, resolveTarget);
 
         } else if (nextId) {
             edges.push(`    ${stepId} --> ${nextId}`);
@@ -262,6 +318,7 @@ function emitDecisionEdges(
     fallthroughId:  string | undefined,
     defs:           string[],
     edges:          string[],
+    resolveTarget:  (target: string) => string,
 ): void {
     const branches = step.branches ?? [];
 
@@ -283,7 +340,7 @@ function emitDecisionEdges(
 
         // Define + sequentially connect every sub-step inside this branch.
         // Pass no entryId — the labelled edge above already enters the block.
-        emitBlock(branch.steps, branchPath, fnPrefix, undefined, fallthroughId, defs, edges);
+        emitBlock(branch.steps, branchPath, fnPrefix, undefined, fallthroughId, defs, edges, resolveTarget);
     }
 
     // Implicit else: if there's only one explicit branch, OR every explicit
