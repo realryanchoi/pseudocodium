@@ -6,9 +6,14 @@ node_modules
 
 # typescript build files
 out
+out-test
 
 # ignore .vsix files until ready
 *.vsix
 
+# ignore commits practice
+COMMITS.md
+
 # ignore class files
 /examples/aps145/
+/examples/c/
