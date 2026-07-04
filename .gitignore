@@ -8,6 +8,9 @@ node_modules
 out
 out-test
 
+# claude
+.claude
+
 # ignore .vsix files until ready
 *.vsix
 

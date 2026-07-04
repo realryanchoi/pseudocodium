@@ -6,6 +6,8 @@ src/**
 tsconfig.json
 package-lock.json
 node_modules/**
-examples/aps145
+examples/
 images
 *.md
+!LICENSE.md
+!CHANGELOG.md

@@ -1,0 +1,28 @@
+name: Publish Extension (Open VSX)
+
+on:
+  push:
+    tags:
+      - 'v*' # Triggers workflow only when pushing tags starting with 'v' (e.g., v1.0.0)
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Publish to Open VSX Registry
+        run: npx ovsx publish -p ${{ secrets::OVSX_PAT }}
+
+#     - name: Publish to Visual Studio Marketplace
+#       run: npx vsce publish -p ${{ secrets::VSCE_PAT }}
