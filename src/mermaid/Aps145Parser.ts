@@ -9,8 +9,10 @@ import type {
     ParsedFunction,
     ParsedStep,
     ParsedBranch,
+    ParsedDoc,
     StepType,
 } from './ParsedTypes';
+import { collectAndOrderStructures } from './Structures';
 
 export type { ParsedDocument, ParsedFunction, ParsedStep, ParsedBranch, StepType } from './ParsedTypes';
 
@@ -81,12 +83,69 @@ function makeStep(num: number, content: string): ParsedStep {
 }
 
 // ---------------------------------------------------------------------------
+// Doc-block parsing
+//
+// A `---`-delimited block preceding a function may hold either a
+// Description/Purpose documentation block or a `Data Structures:` block.
+// Structure blocks are collected separately (see collectAndOrderStructures),
+// so here we only turn Description/Purpose blocks into a ParsedDoc that gets
+// attached to the following function.
+// ---------------------------------------------------------------------------
+
+const LABEL_RES: Record<keyof ParsedDoc, RegExp> = {
+    purpose: /^(Description(?:\s*\/\s*Purpose)?|Purpose)\s*:\s*(.*)$/i,
+    args:    /^(Argument\(s\)|Arguement\(s\)|Arguments?|Args?)\s*:\s*(.*)$/i,
+    returns: /^(Return(?:\s+Value)?|Returns)\s*:\s*(.*)$/i,
+};
+
+function isDataStructuresLabel(trimmed: string): boolean {
+    return /^Data\s+Structures?\s*:/i.test(trimmed);
+}
+
+/**
+ * Parse the body lines of a doc block (between the two `---` lines) into a
+ * ParsedDoc. Returns null for a `Data Structures:` block (handled elsewhere)
+ * or a block with no recognised content.
+ */
+function parseDocBlock(body: string[]): ParsedDoc | null {
+    if (body.some(l => isDataStructuresLabel(l.trim()))) { return null; }
+
+    const doc: ParsedDoc = { purpose: [], args: [], returns: [] };
+    let current: keyof ParsedDoc | null = null;
+    let matchedAny = false;
+
+    for (const raw of body) {
+        const trimmed = raw.trim();
+        if (!trimmed) { continue; }
+
+        let labelled = false;
+        for (const key of Object.keys(LABEL_RES) as (keyof ParsedDoc)[]) {
+            const m = trimmed.match(LABEL_RES[key]);
+            if (m) {
+                current = key;
+                matchedAny = true;
+                labelled = true;
+                if (m[2].trim()) { doc[key].push(m[2].trim()); }
+                break;
+            }
+        }
+        if (labelled) { continue; }
+
+        if (current) { doc[current].push(trimmed); }
+    }
+
+    return matchedAny ? doc : null;
+}
+
+// ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
 
 export function parseDocument(text: string): ParsedDocument {
     const lines = text.split('\n');
     const functions: ParsedFunction[] = [];
+    const structures = collectAndOrderStructures(text);
+    let pendingDoc: ParsedDoc | null = null;
     let i = 0;
 
     while (i < lines.length) {
@@ -95,11 +154,17 @@ export function parseDocument(text: string): ParsedDocument {
 
         if (!trimmed || /^\/\//.test(trimmed)) { i++; continue; }
 
-        // Skip doc blocks (opening dash-line to closing dash-line, inclusive)
+        // Doc block (opening dash-line to closing dash-line, inclusive).
         if (isSeparatorLine(trimmed)) {
             i++;
-            while (i < lines.length && !isSeparatorLine(lines[i].trim())) { i++; }
-            i++;
+            const body: string[] = [];
+            while (i < lines.length && !isSeparatorLine(lines[i].trim())) {
+                body.push(lines[i]);
+                i++;
+            }
+            i++; // consume closing separator
+            const doc = parseDocBlock(body);
+            if (doc) { pendingDoc = doc; }
             continue;
         }
 
@@ -108,7 +173,9 @@ export function parseDocument(text: string): ParsedDocument {
         if (fh) {
             i++;
             const { steps, consumed } = parseSteps(lines, i, -1);
-            functions.push({ name: fh.name, params: fh.params, steps });
+            const fn: ParsedFunction = { name: fh.name, params: fh.params, steps };
+            if (pendingDoc) { fn.doc = pendingDoc; pendingDoc = null; }
+            functions.push(fn);
             i += consumed;
             continue;
         }
@@ -116,7 +183,7 @@ export function parseDocument(text: string): ParsedDocument {
         i++;
     }
 
-    return { functions };
+    return { functions, structures };
 }
 
 // ---------------------------------------------------------------------------

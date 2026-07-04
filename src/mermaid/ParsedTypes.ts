@@ -5,12 +5,51 @@
 
 export interface ParsedDocument {
     functions: ParsedFunction[];
+    /**
+     * Custom data structures declared anywhere in the listing, already
+     * dependency-ordered (a structure that references another appears after
+     * the structure it depends on). Empty when the listing declares none.
+     */
+    structures: ParsedStructure[];
 }
 
 export interface ParsedFunction {
     name: string;
     params: string;
     steps: ParsedStep[];
+    /** Optional Description/Purpose documentation attached to this function. */
+    doc?: ParsedDoc;
+}
+
+/**
+ * A custom data structure (record/type) with named attributes.
+ */
+export interface ParsedStructure {
+    name: string;
+    attributes: ParsedAttribute[];
+}
+
+export interface ParsedAttribute {
+    /** lower camelCase attribute name. */
+    name: string;
+    /**
+     * Name of another structure when this attribute is itself a structure
+     * type (rendered as `(type: OtherStructure)`).
+     */
+    structType?: string;
+    /** Free-form descriptive note (rendered as `(note)`), when not a type. */
+    note?: string;
+}
+
+/**
+ * Parsed contents of a Description/Purpose doc block preceding a function.
+ * Lines are preserved verbatim (minus the leading label) so the generator
+ * can round-trip multi-line Argument(s)/Return Value sections.
+ */
+export interface ParsedDoc {
+    purpose: string[];
+    args: string[];
+    returns: string[];
 }
 
 export type StepType =

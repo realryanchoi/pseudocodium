@@ -1,18 +1,90 @@
 @aps145
-// Flowchart is only for main()
+
 ---
-Description/Purpose: tasdfadasd
-Argument(s): 
-Return Value: NONE
+Data Structures:
+NameInfo
+- firstName
+- lastName
+- nickname (short version of the name)
+SenecaStudent
+- studentID
+- name (type: NameInfo)
+- programCode
+- isGraduated
 ---
-main()
-1. 
 
+---
+Description/Purpose:
+Main program that collects student grades and evaluates the highest score.
+Argument(s):
+NONE
+Return Value:
+NONE
+---
 
+EvaluateGrades ()
+1. DECLARE:
+    studentGrades = EMPTY COLLECTION
+    tmpGrade, recordGrade
+2. ASSIGN: recordGrade = 0
+3. CALL: CollectGrades(studentGrades)
+4. ASSIGN: tmpGrade = studentGrades.NEXT
+5. Is tmpGrade empty?
+    A. NO:
+        1. What is the state of the current grade comparison?
+            A. NEW RECORD SET (tmpGrade > recordGrade):
+                1. ASSIGN: delta = tmpGrade - recordGrade
+                2. ASSIGN: recordGrade = tmpGrade
+                3. Is the record beaten by more than 10 points?
+                    A. YES (delta > 10):
+                        1. DISPLAY: "WOW! The old record was blown away!"
+                    B. NO:
+                        1. DISPLAY: "A new record has been set!"
+            B. RECORD TIED (tmpGrade = recordGrade):
+                1. DISPLAY: "The record has been tied!"
+            C. NO NEW RECORD (tmpGrade < recordGrade):
+                1. DISPLAY: "No new record."
+        2. REPEAT: from step #4
+6. DISPLAY: "Total grades checked: <studentGrades.COUNT>"
+7. End
 
+---
+Description/Purpose:
+Collects valid grades from the user and implicitly returns them via the collection parameter.
+Argument(s):
+gradesCollection: The collection to store the entered grades.
+Return Value:
+NONE
+---
 
+CollectGrades (gradesCollection)
+1. DECLARE:
+    newGrade
+    addMore
+2. ASSIGN: newGrade = CALL: GetValidGrade()
+3. CALL: gradesCollection.ADD(newGrade)
+4. DISPLAY: "Do you want to add another grade? [BUTTON: YES] [BUTTON: NO]"
+5. ASSIGN: addMore = <user selected button>
+6. Keep adding items? Which button was selected?
+    A. YES (addMore = YES):
+        1. REPEAT: from step #2
+7. End
 
-
-
-
-99. End
+---
+Description/Purpose:
+Prompts the user to enter a grade until a valid value is given, explicitly returning it.
+Argument(s):
+NONE
+Return Value:
+The validated numeric grade.
+---
+GetValidGrade ()
+1. DECLARE:
+    validGrade
+2. DISPLAY: "Enter a valid grade (0-100):"
+3. ASSIGN: validGrade = <user input>
+4. Is the grade invalid?
+    A. YES (validGrade < 0 OR validGrade > 100):
+        1. DISPLAY: "Invalid input. Try again."
+        2. REPEAT: from step #2
+5. RETURN validGrade

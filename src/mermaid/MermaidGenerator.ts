@@ -16,6 +16,7 @@ import {
     ParsedFunction,
     ParsedStep,
     ParsedBranch,
+    ParsedStructure,
 } from './ParsedTypes';
 
 export interface FunctionChart {
@@ -28,10 +29,64 @@ export interface FunctionChart {
 // ---------------------------------------------------------------------------
 
 export function generateMermaid(doc: ParsedDocument): FunctionChart[] {
-    return doc.functions.map(fn => ({
-        title:   `${fn.name}(${fn.params})`,
-        mermaid: generateFunctionChart(fn),
-    }));
+    const charts: FunctionChart[] = [];
+
+    // Data structure definitions are grouped into their own dedicated section,
+    // rendered before the executable flow of any function.
+    if (doc.structures.length > 0) {
+        charts.push({
+            title:   'Data Structures',
+            mermaid: generateStructuresChart(doc.structures),
+        });
+    }
+
+    for (const fn of doc.functions) {
+        charts.push({
+            title:   `${fn.name}(${fn.params})`,
+            mermaid: generateFunctionChart(fn),
+        });
+    }
+
+    return charts;
+}
+
+// ---------------------------------------------------------------------------
+// Structure definitions section
+//
+// Each structure gets its own rectangle, visually distinct from the process /
+// decision symbols of the executable flow (a dedicated `structDef` class fill).
+// A dependency edge (dashed) points from a structure to the structures it
+// references, so the layout keeps dependencies available before their users.
+// ---------------------------------------------------------------------------
+
+function generateStructuresChart(structures: ParsedStructure[]): string {
+    const defs:  string[] = [];
+    const edges: string[] = [];
+
+    for (const struct of structures) {
+        const id = nodeId('struct', struct.name);
+        const attrLines = struct.attributes.map(a => {
+            if (a.structType) { return `- ${a.name} (type: ${a.structType})`; }
+            if (a.note)       { return `- ${a.name} (${a.note})`; }
+            return `- ${a.name}`;
+        });
+        const label = escLabel([struct.name, ...attrLines].join('\n')).replace(/\n/g, '<br/>');
+        defs.push(`    ${id}["${label}"]`);
+        defs.push(`    class ${id} structDef`);
+
+        for (const attr of struct.attributes) {
+            if (attr.structType && structures.some(s => s.name === attr.structType)) {
+                edges.push(`    ${id} -. "${escLabel(attr.name)}" .-> ${nodeId('struct', attr.structType)}`);
+            }
+        }
+    }
+
+    return [
+        'flowchart TD',
+        '    classDef structDef fill:#2d3b55,stroke:#8fa8d8,stroke-width:1px,text-align:left;',
+        ...defs,
+        ...edges,
+    ].join('\n');
 }
 
 // ---------------------------------------------------------------------------
@@ -131,20 +186,22 @@ function generateFunctionChart(fn: ParsedFunction): string {
  * @param steps      - Steps in this block (top-level or inside a branch)
  * @param pathPrefix - Step path prefix; "" at top level, "3.A" inside branch A of step 3
  * @param fnPrefix   - Function name prefix used in node IDs
- * @param entryId    - Node that should connect into the first step of this block
+ * @param entryId    - Node that should connect into the first step of this block,
+ *                     or undefined when the caller already drew the entry edge
+ *                     (a labelled edge from a decision diamond)
  * @param exitId     - Node that should receive flow after the last non-terminating step
  */
 function emitBlock(
     steps:      ParsedStep[],
     pathPrefix: string,
     fnPrefix:   string,
-    entryId:    string,
+    entryId:    string | undefined,
     exitId:     string | undefined,
     defs:       string[],
     edges:      string[],
 ): void {
     if (steps.length === 0) {
-        if (exitId) { edges.push(`    ${entryId} --> ${exitId}`); }
+        if (entryId && exitId) { edges.push(`    ${entryId} --> ${exitId}`); }
         return;
     }
 
@@ -157,8 +214,10 @@ function emitBlock(
     }
 
     // Connect entry → first step
-    const firstPath = pathPrefix ? `${pathPrefix}.${steps[0].stepNum}` : `${steps[0].stepNum}`;
-    edges.push(`    ${entryId} --> ${pathToId(fnPrefix, firstPath)}`);
+    if (entryId) {
+        const firstPath = pathPrefix ? `${pathPrefix}.${steps[0].stepNum}` : `${steps[0].stepNum}`;
+        edges.push(`    ${entryId} --> ${pathToId(fnPrefix, firstPath)}`);
+    }
 
     // Connect through each step
     for (let i = 0; i < steps.length; i++) {
@@ -223,12 +282,8 @@ function emitDecisionEdges(
         edges.push(`    ${decisionId} -->|"${escLabel(branch.label)}"| ${firstSubId}`);
 
         // Define + sequentially connect every sub-step inside this branch.
-        // emitBlock will draw an extra entry → first edge that duplicates the
-        // labelled one above, so we use a synthetic entry that emitBlock will
-        // wire up unlabelled — then we skip that redundant unlabelled edge
-        // below by passing the actual decisionId as entry and dropping its
-        // unlabelled emission.
-        emitBranchSteps(branch.steps, branchPath, fnPrefix, fallthroughId, defs, edges);
+        // Pass no entryId — the labelled edge above already enters the block.
+        emitBlock(branch.steps, branchPath, fnPrefix, undefined, fallthroughId, defs, edges);
     }
 
     // Implicit else: if there's only one explicit branch, OR every explicit
@@ -240,54 +295,5 @@ function emitDecisionEdges(
     if (needsImplicit && fallthroughId) {
         const elseLabel = inferElseLabel(branches.map(b => b.label));
         edges.push(`    ${decisionId} -->|"${escLabel(elseLabel)}"| ${fallthroughId}`);
-    }
-}
-
-/**
- * Like emitBlock, but skips the unlabelled entry edge — the caller already
- * drew a labelled edge from the decision diamond into the branch's first step.
- */
-function emitBranchSteps(
-    steps:      ParsedStep[],
-    pathPrefix: string,
-    fnPrefix:   string,
-    exitId:     string | undefined,
-    defs:       string[],
-    edges:      string[],
-): void {
-    if (steps.length === 0) { return; }
-
-    // Declare nodes
-    for (const step of steps) {
-        const stepPath = `${pathPrefix}.${step.stepNum}`;
-        const stepId   = pathToId(fnPrefix, stepPath);
-        defs.push(`    ${nodeMarkup(stepId, step)}`);
-    }
-
-    // Connect through each step (no entry edge — caller drew it labelled)
-    for (let i = 0; i < steps.length; i++) {
-        const step     = steps[i];
-        const stepPath = `${pathPrefix}.${step.stepNum}`;
-        const stepId   = pathToId(fnPrefix, stepPath);
-
-        const next     = steps[i + 1];
-        const nextPath = next ? `${pathPrefix}.${next.stepNum}` : undefined;
-        const nextId   = nextPath ? pathToId(fnPrefix, nextPath) : exitId;
-
-        if (step.type === 'repeat') {
-            if (step.repeatTarget) {
-                const targetId = pathToId(fnPrefix, step.repeatTarget);
-                edges.push(`    ${stepId} -. REPEAT .-> ${targetId}`);
-            }
-
-        } else if (step.type === 'end') {
-            // no outgoing
-
-        } else if (step.type === 'decision' && step.branches) {
-            emitDecisionEdges(step, stepId, stepPath, fnPrefix, nextId, defs, edges);
-
-        } else if (nextId) {
-            edges.push(`    ${stepId} --> ${nextId}`);
-        }
     }
 }
