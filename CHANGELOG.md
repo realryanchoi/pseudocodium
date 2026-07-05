@@ -1,6 +1,6 @@
 # Change Log
 
-## Unreleased
+## 0.7.0
 
 **Documentation & project housekeeping (#7, part of #9):**
 - README overhauled: new "What's New" summary, Contributing section with a codebase map and dev workflow, and "Maintainer Notes" documenting the manual steps for Visual Studio Marketplace publishing (#8)

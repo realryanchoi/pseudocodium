@@ -12,14 +12,6 @@ Compatible with **VSCodium** and VSCode. Published on the [Open VSX Registry](ht
 
 ## What's New
 
-Unreleased (since v0.6.0):
-
-- **Offline flowchart preview** — Mermaid.js is now bundled with the extension; the preview no longer needs network access (#4)
-- **Nested repeats fixed** — nested `while`/`for` loops and APS145 `REPEAT: from Step #N.A.M` loop-backs now draw their edges to the right node (#3)
-- **APS145 collections** — `Collection of type: X` attributes are parsed as typed references with dependency ordering and chart edges (#6)
-- **Customisable keyword colours** — semantic keywords now map to TextMate scopes, and colour customisation is documented; see [Customising Keyword Colours](#customising-keyword-colours) (#2)
-- **CI** — every push and pull request is type-checked and tested via GitHub Actions
-
 See [CHANGELOG.md](CHANGELOG.md) for full details and past releases.
 
 ---
