@@ -4,7 +4,7 @@ import { homedir } from "os";
 import { loadConfigFile, mergeIndexes } from "./Config";
 import { DocumentSemanticTokensProvider } from "./DocumentSemanticTokensProvider";
 import { tokenTypesLegend, tokenModifiersLegend } from "./tokenTypes";
-import { FlowchartPanel } from "./mermaid/FlowchartPanel";
+import { FlowchartPanel } from "./render/FlowchartPanel";
 import { IndexInterface } from "./interfaces";
 
 /** Entry point for the extension which runs when a file with the language

@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseDocument } from '../src/mermaid/Aps145Parser';
-import { parseDefaultDocument } from '../src/mermaid/DefaultParser';
-import { generateMermaid } from '../src/mermaid/MermaidGenerator';
+import { parseDocument } from '../src/parse/Aps145Parser';
+import { parseDefaultDocument } from '../src/parse/DefaultParser';
+import { generateMermaid } from '../src/render/MermaidGenerator';
 
 /** Every `-. REPEAT .->` edge must point at a node that is defined in the chart. */
 function assertRepeatEdgesResolve(mermaid: string): void {
@@ -38,7 +38,7 @@ Main ()
     assert.equal(charts[1].title, 'Main()');
 });
 
-test('each structure gets its own styled rectangle', () => {
+test('each structure becomes a rectangle listing its attributes (APS145 §2.2)', () => {
     const doc = parseDocument(`@aps145
 ---
 Data Structures:
@@ -52,13 +52,50 @@ Main ()
 1. End
 `);
     const structChart = generateMermaid(doc)[0].mermaid;
-    // Distinct definitions region via a classDef fill.
-    assert.ok(structChart.includes('classDef structDef'));
-    assert.ok(structChart.includes('class struct_NameInfo structDef'));
-    assert.ok(structChart.includes('class struct_SenecaStudent structDef'));
-    // Dependency edge points from the user to its dependency.
-    assert.ok(structChart.includes('struct_SenecaStudent -.'));
-    assert.ok(structChart.includes('.-> struct_NameInfo'));
+    // One rectangle per structure in a dedicated flowchart section.
+    assert.ok(structChart.startsWith('flowchart TD'));
+    assert.ok(structChart.includes('struct_NameInfo["<b>NameInfo</b><br/>- firstName"]'));
+    assert.ok(structChart.includes('struct_SenecaStudent["<b>SenecaStudent</b><br/>- name (type: NameInfo)"]'));
+    // Definitions are declarations, not control flow — no edges between them.
+    assert.ok(!structChart.includes('-->'));
+    assert.ok(!structChart.includes('*--'));
+});
+
+test('a self-referential structure renders as a rectangle rather than failing', () => {
+    const doc = parseDocument(`@aps145
+---
+Data Structures:
+Node
+- value
+- next (type: Node)
+---
+
+Main ()
+1. End
+`);
+    const structChart = generateMermaid(doc)[0].mermaid;
+    // The self-reference lives in the box text; there is no self-edge to draw.
+    assert.ok(structChart.includes('struct_Node["<b>Node</b><br/>- value<br/>- next (type: Node)"]'));
+    assert.ok(!structChart.includes('*--'));
+});
+
+test('a structure named after a Mermaid keyword stays safe, and notes are escaped', () => {
+    // A structure really can be named `class` (a Mermaid keyword), and a note
+    // really can contain quotes and angle brackets.
+    const doc = parseDocument(`@aps145
+class
+- unit (measurement, ex: "grams")
+- limit (must be < 10)
+
+Main ()
+1. End
+`);
+    const structChart = generateMermaid(doc)[0].mermaid;
+    // Prefixed ID keeps the keyword out of the grammar; the label keeps the name.
+    assert.ok(structChart.includes('struct_class["<b>class</b>'));
+    // Quotes and angle brackets are escaped so they cannot break the label.
+    assert.ok(structChart.includes('#quot;grams#quot;'));
+    assert.ok(structChart.includes('must be #lt; 10'));
 });
 
 test('nested while loops loop back to the nested decision node (issue #3)', () => {
@@ -122,7 +159,7 @@ main()
     assert.ok(chart.includes('-. REPEAT .-> main_s2'));
 });
 
-test('collection attribute draws a dependency edge to the element structure (issue #6)', () => {
+test('a collection attribute is shown verbatim in the structure rectangle (issue #6)', () => {
     const doc = parseDocument(`@aps145
 ---
 Data Structures:
@@ -136,9 +173,33 @@ Main ()
 1. End
 `);
     const structChart = generateMermaid(doc)[0].mermaid;
-    assert.ok(structChart.includes('- students (Collection of type: Student)'));
-    assert.ok(structChart.includes('struct_ClassRoster -.'));
-    assert.ok(structChart.includes('.-> struct_Student'));
+    assert.ok(structChart.includes('struct_ClassRoster["<b>ClassRoster</b><br/>- students (Collection of type: Student)"]'));
+    // Dependency ordering still places the element type's box before the owner's.
+    const studentIdx = structChart.indexOf('struct_Student[');
+    const rosterIdx  = structChart.indexOf('struct_ClassRoster[');
+    assert.ok(studentIdx > -1 && rosterIdx > studentIdx);
+});
+
+test('a function ending in RETURN is given a terminal End oval (APS145 §2.2)', () => {
+    const doc = parseDocument(`GetValidGrade ()
+1. DISPLAY: "Enter a grade:"
+2. ASSIGN: grade = <user input>
+3. RETURN grade
+`);
+    const chart = generateMermaid(doc)[0].mermaid;
+    // A single synthesized End stadium, reached by the RETURN step.
+    assert.ok(chart.includes('GetValidGrade_end(["End"])'));
+    assert.ok(chart.includes('GetValidGrade_s3 --> GetValidGrade_end'));
+});
+
+test('an explicit End step is the sole terminator; no synthetic End is added', () => {
+    const doc = parseDocument(`Main ()
+1. DISPLAY: "hi"
+2. End
+`);
+    const chart = generateMermaid(doc)[0].mermaid;
+    assert.ok(chart.includes('Main_s2(["End"])'));
+    assert.ok(!chart.includes('Main_end('));
 });
 
 test('no structures -> no Data Structures chart', () => {

@@ -1,5 +1,33 @@
 # Change Log
 
+## Unreleased
+
+**APS145-conformant data-structure diagram:**
+- The `Data Structures:` section renders as a flowchart with **one rectangle per structure** (APS145.md §2.2). Each rectangle shows the type name as a bold header above its attribute list, formatted exactly as the textbook writes a definition — `- name`, `- name (type: X)`, `- items (Collection of type: X)`, or `- note (free text)`
+- Definitions are declarations, not control flow, so no edges connect the boxes; they stack in dependency order (a referenced structure above the one that uses it)
+- Rectangles inherit their colours from the active Mermaid theme, so attribute text stays legible on both light and dark editor themes (an earlier structures chart hardcoded a dark fill that was near-invisible on light backgrounds)
+- Structure node IDs are prefixed, so a structure named after a Mermaid keyword (`class` is a valid struct name in APS145 coursework) can't break the diagram grammar
+- Attribute text is escaped for the flowchart label grammar (quotes and stray angle brackets become Mermaid entities)
+
+**Flowchart terminates on an End oval (APS145.md §2.2):**
+- Every function flowchart ends on an **End** stadium. When the source already ends in an explicit `End` step, that oval is the terminator; otherwise a single terminal End is synthesized, and each `RETURN` plus the final fall-through flow into it — previously a `RETURN`-terminated function (e.g. a validation helper) left a dangling node with no terminator
+- A single-branch decision's implicit `else` label now derives from the branch's leading word, so `A. YES (validGrade < 0):` infers a `NO` edge instead of `otherwise`
+
+**Fixed — circular structure references (crash):**
+- A self-referential structure (a linked-list `Node` with `next (type: Node)`) or a mutually referential pair (`Employee` ↔ `Department`) threw `Circular structure reference detected`, which propagated out of `parseDocument` and killed the **entire** preview — every function flowchart included, not just the structures section
+- These are ordinary data structures, not errors. Dependency ordering skips the reference that closes a cycle, and the reference simply shows in the box text, so nothing is lost
+
+**Internal — `parse` / `render` module split:**
+- The misnamed `src/mermaid/` folder (it held the parsers too) is split into `src/parse/` (parsers, shared `ParsedTypes`, structure collection/ordering) and `src/render/` (Mermaid generation, the pseudocode formatter, the webview panel)
+- The recursive flowchart emitters share a single `EmitContext` instead of threading eight parameters through every call
+
+**Documentation:**
+- README reworked around an "Extending Pseudocodium" developer map: a pipeline diagram plus a where-to-change-what table covering grammar styles, flowchart generation rules, node shapes, edge emission, escaping helpers, and the standards registry
+- Roadmap and maintainer/release notes moved out of the README into `ROADMAP.md`, with a near-term checklist in `TODO.md`
+- Screenshots and the snippets GIF replaced with text blocks; the `images/` directory is removed
+- **Fixed:** `.vscodeignore` excluded `*.md` while re-including only `LICENSE.md` and `CHANGELOG.md`, so `README.md` was never packaged into the `.vsix` — the Open VSX listing had no description page
+- Corrected the `apsdocblock` description (the separator is 64 dashes, not 40)
+
 ## 0.7.0
 
 **Documentation & project housekeeping (#7, part of #9):**

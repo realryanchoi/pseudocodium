@@ -1,14 +1,18 @@
 /**
- * Converts a ParsedDocument into Mermaid flowchart syntax.
- * One flowchart is generated per function.
+ * Converts a ParsedDocument into Mermaid diagram syntax.
+ * One flowchart is generated per function, preceded by a single "Data
+ * Structures" flowchart (one rectangle per structure) when the document
+ * declares any (see generateStructuresChart).
  *
- * APS145 conventions enforced:
- *   - Start node is a stadium ([(Start: name)]) — textbook calls this a "squashed oval".
+ * APS145 conventions enforced (see APS145.md §2):
+ *   - Start node is a stadium ([(Start: name)]) — the textbook "squashed oval".
  *   - DECLARE renders in the flow as the first rectangle after Start (not disconnected).
- *   - CALL renders as a striped/subroutine rectangle ([[label]]).
+ *   - CALL renders as a striped/subroutine rectangle ([[label]]) — a closed-box call.
  *   - Decision is a diamond ({label}) with labelled outgoing edges per branch.
  *   - REPEAT renders as a dashed back-edge to the target step (top-level or nested).
- *   - End renders as a stadium ([(End)]).
+ *   - Every flowchart ends at an End stadium oval: an explicit `End` step, or a
+ *     synthesized terminal one that RETURN steps and fall-through paths flow into.
+ *   - Data structures are grouped in their own section, one rectangle per structure.
  */
 
 import {
@@ -17,7 +21,8 @@ import {
     ParsedStep,
     ParsedBranch,
     ParsedStructure,
-} from './ParsedTypes';
+} from '../parse/ParsedTypes';
+import { formatAttribute } from './PseudocodeGenerator';
 
 export interface FunctionChart {
     title: string;
@@ -53,43 +58,38 @@ export function generateMermaid(doc: ParsedDocument): FunctionChart[] {
 // ---------------------------------------------------------------------------
 // Structure definitions section
 //
-// Each structure gets its own rectangle, visually distinct from the process /
-// decision symbols of the executable flow (a dedicated `structDef` class fill).
-// A dependency edge (dashed) points from a structure to the structures it
-// references, so the layout keeps dependencies available before their users.
+// Per APS145.md §2.2, every data-structure definition is grouped into its own
+// dedicated section of the diagram, "one rectangle per structure". Each renders
+// as a single process rectangle: the type name as a bold header above its
+// attribute list, formatted exactly as the textbook writes a definition
+// (`- name (type: OtherStructure)`, `- items (Collection of type: X)`,
+// `- note (free text)`, or a bare `- name`).
+//
+// Definitions are declarations, not control flow, so no edges connect them.
+// They stack in the section, dependency-ordered (see Structures.orderStructures)
+// so a referenced structure appears above the one that uses it.
 // ---------------------------------------------------------------------------
 
+/**
+ * Node ID for a structure. Structure names come straight from the source and
+ * may collide with Mermaid grammar keywords (a struct really can be named
+ * `class`), so IDs are prefixed and the true name is carried by the node's
+ * display label.
+ */
+function structId(name: string): string {
+    return nodeId('struct', name);
+}
+
+/** One structure as a single flowchart rectangle: bold name over its attributes. */
+function structNode(struct: ParsedStructure): string {
+    const header = `<b>${escLabel(struct.name)}</b>`;
+    const attrs  = struct.attributes.map(a => escLabel(formatAttribute(a)));
+    const label  = [header, ...attrs].join('<br/>');
+    return `    ${structId(struct.name)}["${label}"]`;
+}
+
 function generateStructuresChart(structures: ParsedStructure[]): string {
-    const defs:  string[] = [];
-    const edges: string[] = [];
-
-    for (const struct of structures) {
-        const id = nodeId('struct', struct.name);
-        const attrLines = struct.attributes.map(a => {
-            if (a.structType) {
-                const kind = a.collection ? 'Collection of type' : 'type';
-                return `- ${a.name} (${kind}: ${a.structType})`;
-            }
-            if (a.note) { return `- ${a.name} (${a.note})`; }
-            return `- ${a.name}`;
-        });
-        const label = escLabel([struct.name, ...attrLines].join('\n')).replace(/\n/g, '<br/>');
-        defs.push(`    ${id}["${label}"]`);
-        defs.push(`    class ${id} structDef`);
-
-        for (const attr of struct.attributes) {
-            if (attr.structType && structures.some(s => s.name === attr.structType)) {
-                edges.push(`    ${id} -. "${escLabel(attr.name)}" .-> ${nodeId('struct', attr.structType)}`);
-            }
-        }
-    }
-
-    return [
-        'flowchart TD',
-        '    classDef structDef fill:#2d3b55,stroke:#8fa8d8,stroke-width:1px,text-align:left;',
-        ...defs,
-        ...edges,
-    ].join('\n');
+    return ['flowchart TD', ...structures.map(structNode)].join('\n');
 }
 
 // ---------------------------------------------------------------------------
@@ -144,21 +144,25 @@ function nodeMarkup(id: string, step: ParsedStep): string {
     }
 }
 
-/** Infer the implicit "else" label when one branch is missing. */
+/**
+ * Infer the implicit "else" label when one branch is missing. APS145 branch
+ * labels often carry the technical condition after the keyword
+ * (`YES (validGrade < 0)`), so the leading word decides the opposite.
+ */
 function inferElseLabel(existingLabels: string[]): string {
     if (existingLabels.length === 1) {
-        const only = existingLabels[0].toUpperCase().trim();
-        if (only === 'YES') { return 'NO'; }
-        if (only === 'NO')  { return 'YES'; }
+        const first = existingLabels[0].trim().toUpperCase().split(/\s+/)[0];
+        if (first === 'YES') { return 'NO'; }
+        if (first === 'NO')  { return 'YES'; }
     }
     return 'otherwise';
 }
 
-/** Whether a branch's last step terminates flow (REPEAT or End). */
+/** Whether a branch's last step terminates flow (REPEAT, RETURN, or End). */
 function branchTerminates(branch: ParsedBranch): boolean {
     if (branch.steps.length === 0) { return false; }
     const last = branch.steps[branch.steps.length - 1];
-    return last.type === 'repeat' || last.type === 'end';
+    return last.type === 'repeat' || last.type === 'return' || last.type === 'end';
 }
 
 // ---------------------------------------------------------------------------
@@ -218,93 +222,122 @@ function makeTargetResolver(fn: ParsedFunction, fnPrefix: string): (target: stri
 // Chart generation
 // ---------------------------------------------------------------------------
 
+/**
+ * Mutable state threaded through the recursive block/decision emitters: the
+ * accumulating node definitions and edges, the function's node-ID prefix, the
+ * REPEAT target resolver, and the single terminal End oval that every path
+ * eventually flows into. `termUsed` records whether any edge reached that End,
+ * so no orphan End is emitted when the source already ends in an explicit `End`.
+ */
+interface EmitContext {
+    fnPrefix: string;
+    defs: string[];
+    edges: string[];
+    resolveTarget: (target: string) => string;
+    termId: string;
+    termUsed: boolean;
+}
+
+/** Push an edge, recording when it lands on the terminal End oval. */
+function pushEdge(ctx: EmitContext, edge: string, target: string): void {
+    ctx.edges.push(edge);
+    if (target === ctx.termId) { ctx.termUsed = true; }
+}
+
 function generateFunctionChart(fn: ParsedFunction): string {
     const fnPrefix = fn.name;
-    const defs:  string[] = [];
-    const edges: string[] = [];
-    const resolveTarget = makeTargetResolver(fn, fnPrefix);
-
-    // Start node
     const startId  = nodeId(fnPrefix, 'start');
-    const startLbl = escLabel(`Start: ${fn.name}`);
-    defs.push(`    ${startId}(["${startLbl}"])`);
+    const termId   = nodeId(fnPrefix, 'end');
 
-    // Emit the whole function body. The block emits its own node definitions
-    // and connects entry → first step. There is no exit node; any final step
-    // that needs an explicit terminator should be `End` in the source.
-    emitBlock(fn.steps, '', fnPrefix, startId, undefined, defs, edges, resolveTarget);
+    const ctx: EmitContext = {
+        fnPrefix,
+        defs:  [`    ${startId}(["${escLabel(`Start: ${fn.name}`)}"])`],
+        edges: [],
+        resolveTarget: makeTargetResolver(fn, fnPrefix),
+        termId,
+        termUsed: false,
+    };
 
-    return ['flowchart TD', ...defs, ...edges].join('\n');
+    // Emit the whole function body. Flow that runs off the end — the final
+    // fall-through and every RETURN — is routed to a single terminal End oval
+    // (exitId below), so every flowchart terminates on one per APS145.md §2.2.
+    // An explicit `End` step renders its own oval and leaves the synthetic one
+    // unused, in which case it is not emitted.
+    emitBlock(ctx, fn.steps, '', startId, termId);
+
+    if (ctx.termUsed) {
+        ctx.defs.push(`    ${termId}(["End"])`);
+    }
+
+    return ['flowchart TD', ...ctx.defs, ...ctx.edges].join('\n');
 }
 
 /**
  * Emit node definitions and edges for a linear block of steps.
  *
+ * @param ctx        - Shared emit state (defs, edges, prefix, resolver, terminal End)
  * @param steps      - Steps in this block (top-level or inside a branch)
  * @param pathPrefix - Step path prefix; "" at top level, "3.A" inside branch A of step 3
- * @param fnPrefix   - Function name prefix used in node IDs
- * @param entryId    - Node that should connect into the first step of this block,
- *                     or undefined when the caller already drew the entry edge
- *                     (a labelled edge from a decision diamond)
- * @param exitId     - Node that should receive flow after the last non-terminating step
- * @param resolveTarget - Resolves a REPEAT target path/step-number to a node ID
+ * @param entryId    - Node that connects into the first step of this block, or
+ *                     undefined when the caller already drew the entry edge (a
+ *                     labelled edge from a decision diamond)
+ * @param exitId     - Node that receives flow after the last non-terminating step
  */
 function emitBlock(
-    steps:      ParsedStep[],
+    ctx: EmitContext,
+    steps: ParsedStep[],
     pathPrefix: string,
-    fnPrefix:   string,
-    entryId:    string | undefined,
-    exitId:     string | undefined,
-    defs:       string[],
-    edges:      string[],
-    resolveTarget: (target: string) => string,
+    entryId: string | undefined,
+    exitId: string | undefined,
 ): void {
+    const { fnPrefix } = ctx;
+    const pathOf = (n: number): string => (pathPrefix ? `${pathPrefix}.${n}` : `${n}`);
+    const idOf   = (n: number): string => pathToId(fnPrefix, pathOf(n));
+
     if (steps.length === 0) {
-        if (entryId && exitId) { edges.push(`    ${entryId} --> ${exitId}`); }
+        if (entryId && exitId) { pushEdge(ctx, `    ${entryId} --> ${exitId}`, exitId); }
         return;
     }
 
     // Declare every node in this block first so edges can refer to them
     // in any order.
     for (const step of steps) {
-        const stepPath = pathPrefix ? `${pathPrefix}.${step.stepNum}` : `${step.stepNum}`;
-        const stepId   = pathToId(fnPrefix, stepPath);
-        defs.push(`    ${nodeMarkup(stepId, step)}`);
+        ctx.defs.push(`    ${nodeMarkup(idOf(step.stepNum), step)}`);
     }
 
-    // Connect entry → first step
+    // Connect entry → first step.
     if (entryId) {
-        const firstPath = pathPrefix ? `${pathPrefix}.${steps[0].stepNum}` : `${steps[0].stepNum}`;
-        edges.push(`    ${entryId} --> ${pathToId(fnPrefix, firstPath)}`);
+        const firstId = idOf(steps[0].stepNum);
+        pushEdge(ctx, `    ${entryId} --> ${firstId}`, firstId);
     }
 
-    // Connect through each step
+    // Connect through each step.
     for (let i = 0; i < steps.length; i++) {
-        const step     = steps[i];
-        const stepPath = pathPrefix ? `${pathPrefix}.${step.stepNum}` : `${step.stepNum}`;
-        const stepId   = pathToId(fnPrefix, stepPath);
-
-        const next     = steps[i + 1];
-        const nextPath = next
-            ? (pathPrefix ? `${pathPrefix}.${next.stepNum}` : `${next.stepNum}`)
-            : undefined;
-        const nextId   = nextPath ? pathToId(fnPrefix, nextPath) : exitId;
+        const step   = steps[i];
+        const stepId = idOf(step.stepNum);
+        const next   = steps[i + 1];
+        const nextId = next ? idOf(next.stepNum) : exitId;
 
         if (step.type === 'repeat') {
             if (step.repeatTarget) {
-                const targetId = resolveTarget(step.repeatTarget);
-                edges.push(`    ${stepId} -. REPEAT .-> ${targetId}`);
+                const targetId = ctx.resolveTarget(step.repeatTarget);
+                pushEdge(ctx, `    ${stepId} -. REPEAT .-> ${targetId}`, targetId);
             }
             // No fall-through after REPEAT.
 
+        } else if (step.type === 'return') {
+            // RETURN exits the function: route to the terminal End oval, never
+            // to the following sibling step.
+            pushEdge(ctx, `    ${stepId} --> ${ctx.termId}`, ctx.termId);
+
         } else if (step.type === 'end') {
-            // No outgoing edges from End.
+            // Explicit End renders its own oval; no outgoing edges.
 
         } else if (step.type === 'decision' && step.branches) {
-            emitDecisionEdges(step, stepId, stepPath, fnPrefix, nextId, defs, edges, resolveTarget);
+            emitDecisionEdges(ctx, step, stepId, pathOf(step.stepNum), nextId);
 
         } else if (nextId) {
-            edges.push(`    ${stepId} --> ${nextId}`);
+            pushEdge(ctx, `    ${stepId} --> ${nextId}`, nextId);
         }
     }
 }
@@ -314,46 +347,44 @@ function emitBlock(
  * emitBlock, which in turn calls back here for any decision sub-step.
  */
 function emitDecisionEdges(
-    step:           ParsedStep,
-    decisionId:     string,
-    decisionPath:   string,
-    fnPrefix:       string,
-    fallthroughId:  string | undefined,
-    defs:           string[],
-    edges:          string[],
-    resolveTarget:  (target: string) => string,
+    ctx: EmitContext,
+    step: ParsedStep,
+    decisionId: string,
+    decisionPath: string,
+    fallthroughId: string | undefined,
 ): void {
+    const { fnPrefix } = ctx;
     const branches = step.branches ?? [];
 
     for (const branch of branches) {
         const branchPath = `${decisionPath}.${branch.letter}`;
+        const label      = escLabel(branch.label);
 
         if (branch.steps.length === 0) {
             if (fallthroughId) {
-                edges.push(`    ${decisionId} -->|"${escLabel(branch.label)}"| ${fallthroughId}`);
+                pushEdge(ctx, `    ${decisionId} -->|"${label}"| ${fallthroughId}`, fallthroughId);
             }
             continue;
         }
 
-        // The diamond's edge into this branch is labelled with the case label.
-        // We connect directly to the branch's first sub-step.
-        const firstSubPath = `${branchPath}.${branch.steps[0].stepNum}`;
-        const firstSubId   = pathToId(fnPrefix, firstSubPath);
-        edges.push(`    ${decisionId} -->|"${escLabel(branch.label)}"| ${firstSubId}`);
+        // The diamond's edge into this branch is labelled with the case label,
+        // connecting directly to the branch's first sub-step.
+        const firstSubId = pathToId(fnPrefix, `${branchPath}.${branch.steps[0].stepNum}`);
+        pushEdge(ctx, `    ${decisionId} -->|"${label}"| ${firstSubId}`, firstSubId);
 
         // Define + sequentially connect every sub-step inside this branch.
         // Pass no entryId — the labelled edge above already enters the block.
-        emitBlock(branch.steps, branchPath, fnPrefix, undefined, fallthroughId, defs, edges, resolveTarget);
+        emitBlock(ctx, branch.steps, branchPath, undefined, fallthroughId);
     }
 
-    // Implicit else: if there's only one explicit branch, OR every explicit
-    // branch terminates (REPEAT/End) so no branch falls through, draw an
-    // unmatched-case edge directly to the fallthrough.
+    // Implicit else: with a single explicit branch, OR when every branch
+    // terminates (REPEAT/RETURN/End) so none falls through, draw an
+    // unmatched-case edge directly to the fall-through.
     const allTerminate  = branches.length > 0 && branches.every(branchTerminates);
     const needsImplicit = branches.length === 1 || (branches.length > 1 && allTerminate);
 
     if (needsImplicit && fallthroughId) {
-        const elseLabel = inferElseLabel(branches.map(b => b.label));
-        edges.push(`    ${decisionId} -->|"${escLabel(elseLabel)}"| ${fallthroughId}`);
+        const elseLabel = escLabel(inferElseLabel(branches.map(b => b.label)));
+        pushEdge(ctx, `    ${decisionId} -->|"${elseLabel}"| ${fallthroughId}`, fallthroughId);
     }
 }

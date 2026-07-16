@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseDocument } from '../src/mermaid/Aps145Parser';
+import { parseDocument } from '../src/parse/Aps145Parser';
 import {
     generatePseudocode,
     formatStructuresBlock,
     RULE,
-} from '../src/mermaid/PseudocodeGenerator';
+} from '../src/render/PseudocodeGenerator';
 
 // ---------------------------------------------------------------------------
 // Golden output — locks the exact NameInfo / SenecaStudent formatting from the

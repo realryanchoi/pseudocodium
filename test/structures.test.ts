@@ -6,7 +6,7 @@ import {
     collectStructures,
     orderStructures,
     collectAndOrderStructures,
-} from '../src/mermaid/Structures';
+} from '../src/parse/Structures';
 
 // ---------------------------------------------------------------------------
 // parseAttribute
@@ -189,7 +189,7 @@ Student
     assert.deepEqual(ordered.map(s => s.name), ['Student', 'ClassRoster']);
 });
 
-test('circular structure reference is rejected', () => {
+test('mutually referencing structures are ordered, not rejected', () => {
     const structs = collectStructures(`
 A
 - toB (type: B)
@@ -197,13 +197,16 @@ A
 B
 - toA (type: A)
 `);
-    assert.throws(() => orderStructures(structs), /Circular structure reference/);
+    // No ordering can satisfy both references, so the edge that closes the
+    // cycle (B -> A) is dropped and the other one still orders the pair.
+    assert.deepEqual(orderStructures(structs).map(s => s.name), ['B', 'A']);
 });
 
-test('self-referential structure is rejected as circular', () => {
+test('self-referential structure (a linked-list node) is kept once', () => {
     const structs = collectStructures(`
 Node
+- value
 - next (type: Node)
 `);
-    assert.throws(() => orderStructures(structs), /Circular structure reference/);
+    assert.deepEqual(orderStructures(structs).map(s => s.name), ['Node']);
 });

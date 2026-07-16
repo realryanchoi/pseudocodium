@@ -8,7 +8,8 @@ export interface ParsedDocument {
     /**
      * Custom data structures declared anywhere in the listing, already
      * dependency-ordered (a structure that references another appears after
-     * the structure it depends on). Empty when the listing declares none.
+     * the structure it depends on, as far as any cycles allow). Empty when
+     * the listing declares none.
      */
     structures: ParsedStructure[];
 }

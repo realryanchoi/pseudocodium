@@ -8,8 +8,7 @@
  *     inside a function body. Each structure is captured once, even if
  *     several functions declare/use it.
  *   - orderStructures:  dependency-order the structures (topological sort) so a
- *     reader never meets a referenced type before it is defined. Circular
- *     references are rejected with an error rather than looping forever.
+ *     reader never meets a referenced type before it is defined.
  *
  * Per the course "Documenting Logic" convention, a structure's attribute may
  * itself be a structure type, annotated `attr (type: OtherStructure)`.
@@ -135,7 +134,12 @@ export function collectStructures(text: string): ParsedStructure[] {
  * it. Structures with no inter-dependencies keep their original relative
  * order (stable sort).
  *
- * @throws Error if the structures contain a circular reference.
+ * Self-references (`Node` holding a `next (type: Node)`) and mutual references
+ * (`Employee` ↔ `Department`) are ordinary data structures, not errors. A
+ * reference that closes a cycle cannot be satisfied by any ordering, so it is
+ * skipped for ordering purposes and the remaining edges still order the rest.
+ * Every structure is returned exactly once. The chart draws the cyclic
+ * reference as a normal edge, so no information is lost.
  */
 export function orderStructures(structures: ParsedStructure[]): ParsedStructure[] {
     const byName = new Map<string, ParsedStructure>();
@@ -143,21 +147,17 @@ export function orderStructures(structures: ParsedStructure[]): ParsedStructure[
 
     const ordered: ParsedStructure[] = [];
     const done = new Set<string>();        // fully emitted
-    const onStack = new Set<string>();     // currently being visited (cycle guard)
+    const onStack = new Set<string>();     // ancestors of the current visit
 
-    const visit = (struct: ParsedStructure, path: string[]): void => {
-        if (done.has(struct.name)) { return; }
-        if (onStack.has(struct.name)) {
-            const cycle = [...path.slice(path.indexOf(struct.name)), struct.name].join(' -> ');
-            throw new Error(`Circular structure reference detected: ${cycle}`);
-        }
+    const visit = (struct: ParsedStructure): void => {
+        // Already placed, or revisiting an ancestor — the latter is the back
+        // edge of a cycle, which we drop rather than follow.
+        if (done.has(struct.name) || onStack.has(struct.name)) { return; }
 
         onStack.add(struct.name);
         for (const attr of struct.attributes) {
             const dep = attr.structType && byName.get(attr.structType);
-            if (dep) {
-                visit(dep, [...path, struct.name]);
-            }
+            if (dep) { visit(dep); }
         }
         onStack.delete(struct.name);
 
@@ -165,14 +165,11 @@ export function orderStructures(structures: ParsedStructure[]): ParsedStructure[
         ordered.push(struct);
     };
 
-    for (const s of structures) { visit(s, []); }
+    for (const s of structures) { visit(s); }
     return ordered;
 }
 
-/**
- * Convenience: collect and dependency-order in one call.
- * @throws Error on circular structure references.
- */
+/** Convenience: collect and dependency-order in one call. */
 export function collectAndOrderStructures(text: string): ParsedStructure[] {
     return orderStructures(collectStructures(text));
 }
