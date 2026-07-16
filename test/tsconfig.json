@@ -11,7 +11,8 @@
     },
     "include": [
         "**/*.ts",
-        "../src/mermaid/**/*.ts",
+        "../src/parse/**/*.ts",
+        "../src/render/**/*.ts",
         "../src/standards.ts",
         "../src/FileDirectiveParser.ts",
         "../src/interfaces.ts"

@@ -7,7 +7,7 @@ tsconfig.json
 package-lock.json
 node_modules/**
 examples/
-images
 *.md
+!README.md
 !LICENSE.md
 !CHANGELOG.md

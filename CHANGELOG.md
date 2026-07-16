@@ -1,5 +1,40 @@
 # Change Log
 
+## 0.8.0
+
+**Single `.pseudo` file type, standard chosen by directive:**
+- `.pseudo` is now the one and only file type. The standard is selected purely by the `@<standard>` directive on the first line (`@aps145`, `@default`, `@generic`); with no directive, the default C-style standard applies
+- The two TextMate grammars are merged into one (`syntaxes/pseudocode.tmLanguage.json`, scope `source.pseudocode`) covering both C-style and APS145 constructs, so APS145 highlighting (step numbers, decision starters, `<var>` interpolation, collection methods, doc blocks) now works on any `.pseudo` file. `<var>`/`[var]` interpolation is also highlighted inside `DISPLAY` strings
+- **Removed** the `.aps` / `.aps145` extensions and the `aps145-pseudocode` language ID. Rename existing `.aps`/`.aps145` files to `.pseudo` and add `@aps145` at the top. The per-language colour rule `keyword:aps145-pseudocode` no longer applies — use `keyword:pseudocode` (semantic keywords are emitted for the single `pseudocode` language)
+- Single-quoted strings are no longer highlighted as strings by the grammar, matching the extension's existing stance for semantic matching: apostrophes are common in APS145 prose (`the user's input`), so `'` is treated as plain text. Use double quotes for string literals
+- `FlowchartPanel` drops its `languageId` argument; standard selection is directive-only
+
+**APS145-conformant data-structure diagram:**
+- The `Data Structures:` section renders as a flowchart with **one rectangle per structure** (APS145.md §2.2). Each rectangle shows the type name as a bold header above its attribute list, formatted exactly as the textbook writes a definition — `- name`, `- name (type: X)`, `- items (Collection of type: X)`, or `- note (free text)`
+- Definitions are declarations, not control flow, so no edges connect the boxes; they stack in dependency order (a referenced structure above the one that uses it)
+- Rectangles inherit their colours from the active Mermaid theme, so attribute text stays legible on both light and dark editor themes (an earlier structures chart hardcoded a dark fill that was near-invisible on light backgrounds)
+- Structure node IDs are prefixed, so a structure named after a Mermaid keyword (`class` is a valid struct name in APS145 coursework) can't break the diagram grammar
+- Attribute text is escaped for the flowchart label grammar (quotes and stray angle brackets become Mermaid entities)
+
+**Flowchart terminates on an End oval (APS145.md §2.2):**
+- Every function flowchart ends on an **End** stadium. When the source already ends in an explicit `End` step, that oval is the terminator; otherwise a single terminal End is synthesized, and each `RETURN` plus the final fall-through flow into it — previously a `RETURN`-terminated function (e.g. a validation helper) left a dangling node with no terminator
+- A single-branch decision's implicit `else` label now derives from the branch's leading word, so `A. YES (validGrade < 0):` infers a `NO` edge instead of `otherwise`
+
+**Fixed — circular structure references (crash):**
+- A self-referential structure (a linked-list `Node` with `next (type: Node)`) or a mutually referential pair (`Employee` ↔ `Department`) threw `Circular structure reference detected`, which propagated out of `parseDocument` and killed the **entire** preview — every function flowchart included, not just the structures section
+- These are ordinary data structures, not errors. Dependency ordering skips the reference that closes a cycle, and the reference simply shows in the box text, so nothing is lost
+
+**Internal — `parse` / `render` module split:**
+- The misnamed `src/mermaid/` folder (it held the parsers too) is split into `src/parse/` (parsers, shared `ParsedTypes`, structure collection/ordering) and `src/render/` (Mermaid generation, the pseudocode formatter, the webview panel)
+- The recursive flowchart emitters share a single `EmitContext` instead of threading eight parameters through every call
+
+**Documentation:**
+- README reworked around an "Extending Pseudocodium" developer map: a pipeline diagram plus a where-to-change-what table covering grammar styles, flowchart generation rules, node shapes, edge emission, escaping helpers, and the standards registry
+- Roadmap and maintainer/release notes moved out of the README into `ROADMAP.md`, with a near-term checklist in `TODO.md`
+- Screenshots and the snippets GIF replaced with text blocks; the `images/` directory is removed
+- **Fixed:** `.vscodeignore` excluded `*.md` while re-including only `LICENSE.md` and `CHANGELOG.md`, so `README.md` was never packaged into the `.vsix` — the Open VSX listing had no description page
+- Corrected the `apsdocblock` description (the separator is 64 dashes, not 40)
+
 ## 0.7.0
 
 **Documentation & project housekeeping (#7, part of #9):**

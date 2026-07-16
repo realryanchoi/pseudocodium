@@ -18,7 +18,7 @@ import type {
     ParsedStructure,
     ParsedAttribute,
     ParsedDoc,
-} from './ParsedTypes';
+} from '../parse/ParsedTypes';
 
 /** The dashed rule that delimits every documentation block. */
 export const RULE = '-'.repeat(64);
@@ -27,7 +27,13 @@ export const RULE = '-'.repeat(64);
 // Structures
 // ---------------------------------------------------------------------------
 
-function formatAttribute(attr: ParsedAttribute): string {
+/**
+ * Format one attribute as the textbook writes it in a structure definition:
+ * `- name (type: OtherStructure)`, `- items (Collection of type: X)`,
+ * `- note (free text)`, or a bare `- name`. Shared with the flowchart
+ * generator so the `Data Structures:` rectangles read identically.
+ */
+export function formatAttribute(attr: ParsedAttribute): string {
     if (attr.structType) {
         const kind = attr.collection ? 'Collection of type' : 'type';
         return `- ${attr.name} (${kind}: ${attr.structType})`;

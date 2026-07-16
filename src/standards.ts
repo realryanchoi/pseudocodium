@@ -1,7 +1,7 @@
 import { IndexInterface } from "./interfaces";
-import { ParsedDocument } from "./mermaid/ParsedTypes";
-import { parseDocument as parseAps145Document } from "./mermaid/Aps145Parser";
-import { parseDefaultDocument } from "./mermaid/DefaultParser";
+import { ParsedDocument } from "./parse/ParsedTypes";
+import { parseDocument as parseAps145Document } from "./parse/Aps145Parser";
+import { parseDefaultDocument } from "./parse/DefaultParser";
 
 /**
  * A pseudocode standard (dialect) supported by the extension.
