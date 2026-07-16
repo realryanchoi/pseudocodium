@@ -1,6 +1,6 @@
 # Change Log
 
-## Unreleased
+## 0.8.0
 
 **Single `.pseudo` file type, standard chosen by directive:**
 - `.pseudo` is now the one and only file type. The standard is selected purely by the `@<standard>` directive on the first line (`@aps145`, `@default`, `@generic`); with no directive, the default C-style standard applies
