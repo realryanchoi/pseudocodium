@@ -1,6 +1,6 @@
 # Pseudocodium
 
-Syntax highlighting, snippets, and offline Mermaid diagram previews for pseudocode files (`.pseudo`, `.aps`), including the Seneca Polytechnic **APS145** course standard.
+Syntax highlighting, snippets, and offline Mermaid diagram previews for pseudocode (`.pseudo`) files, including the Seneca Polytechnic **APS145** course standard. One file type — pick a standard with a `@directive` on the first line.
 
 [![Open VSX Version](https://img.shields.io/open-vsx/v/realryanchoi/pseudocodium)](https://open-vsx.org/extension/realryanchoi/pseudocodium)
 
@@ -229,7 +229,7 @@ Run **Pseudocodium: Preview Flowchart** from the Command Palette (or click the i
 
 Mermaid.js is bundled with the extension, so the preview works **offline**.
 
-The parser is chosen by the file's `@<standard>` directive if present, otherwise by language ID (`.aps`/`.aps145` → APS145), otherwise the default parser.
+The parser is chosen by the file's `@<standard>` directive if present, otherwise the default parser.
 
 #### Function flowcharts
 
@@ -282,9 +282,11 @@ Self-referential structures (a linked-list `Node` with `next (type: Node)`) and 
 
 ### Pseudocode Standards
 
-Declare a dialect on the **first line** of your file to get semantic highlighting for that standard's keywords, and the matching flowchart parser, without listing keywords in a config file.
+Every file uses the single `.pseudo` extension. Declare a dialect with a `@<standard>` directive on the **first line** to get semantic highlighting for that standard's keywords and the matching flowchart parser — no config file, no separate file extension. With no directive, the default (C-style) standard is used.
 
-**Prerequisite:** `editor.semanticHighlighting.enabled` must be `true`.
+The bundled TextMate grammar recognises both the C-style and APS145 constructs (step numbers, decision starters, `<var>` interpolation, collection methods, doc blocks) on any `.pseudo` file, so APS145 highlighting works whether or not semantic highlighting is enabled.
+
+**Prerequisite (semantic keyword highlighting):** `editor.semanticHighlighting.enabled` must be `true`.
 
 ```
 @aps145
@@ -295,11 +297,11 @@ Description/Purpose:
 ...
 ```
 
-| Directive | File extensions | Keywords include |
+| Directive | Parser | Keywords include |
 |---|---|---|
-| `@aps145` | `.aps`, `.aps145`, `.pseudo` | Statements: `DECLARE`, `INITIALIZE`, `ASSIGN`, `DISPLAY`, `CALL`, `RETURN`, `REPEAT`, `END`, `CONSTANT`. Decision starters: `Is`, `Are`, `Was`, `Were`, `Do`, `Does`, `Did`, `Has`, `Have`, `Had`, `Should`, `Shall`, `Can`, `Could`, `Will`, `Would`, `May`, `Might`, `Must`, `What`, `Which`, `Who`, `Where`, `When`, `Why`, `How`, `Keep`, `Continue`. Built-ins: `NOW`, `EMPTY`, `COLLECTION`, `TRUE`, `FALSE`, `NULL` |
-| `@default` | `.pseudo` | `IF`, `THEN`, `ELSE`, `WHILE`, `FOR`, `FOREACH`, `FUNCTION`, `PROCEDURE`, `RETURN`, `CLASS`, `TRUE`, `FALSE`, `NULL`, `AND`, `OR`, `NOT`, `INPUT`, `OUTPUT`, and more |
-| `@generic` | `.pseudo` | A minimal language-agnostic set: `IF`, `ELSE`, `END`, `WHILE`, `FOR`, `FOREACH`, `RETURN`, `FUNCTION`, `INPUT`, `OUTPUT`, `AND`, `OR`, `NOT`, `TRUE`, `FALSE`, `NULL` |
+| `@aps145` | APS145 (numbered steps, lettered branches) | Statements: `DECLARE`, `INITIALIZE`, `ASSIGN`, `DISPLAY`, `CALL`, `RETURN`, `REPEAT`, `END`, `CONSTANT`. Decision starters: `Is`, `Are`, `Was`, `Were`, `Do`, `Does`, `Did`, `Has`, `Have`, `Had`, `Should`, `Shall`, `Can`, `Could`, `Will`, `Would`, `May`, `Might`, `Must`, `What`, `Which`, `Who`, `Where`, `When`, `Why`, `How`, `Keep`, `Continue`. Built-ins: `NOW`, `EMPTY`, `COLLECTION`, `TRUE`, `FALSE`, `NULL` |
+| `@default` | C-style (`do…end`, braces, indentation) | `IF`, `THEN`, `ELSE`, `WHILE`, `FOR`, `FOREACH`, `FUNCTION`, `PROCEDURE`, `RETURN`, `CLASS`, `TRUE`, `FALSE`, `NULL`, `AND`, `OR`, `NOT`, `INPUT`, `OUTPUT`, and more |
+| `@generic` | C-style | A minimal language-agnostic set: `IF`, `ELSE`, `END`, `WHILE`, `FOR`, `FOREACH`, `RETURN`, `FUNCTION`, `INPUT`, `OUTPUT`, `AND`, `OR`, `NOT`, `TRUE`, `FALSE`, `NULL` |
 
 The directive must be alone on the line with no leading whitespace, within the first 5 lines. If it appears more than once, the last wins. Unknown names are ignored.
 
@@ -343,8 +345,7 @@ All highlighting is recolourable with standard editor settings — no config fil
     "editor.semanticTokenColorCustomizations": {
         "rules": {
             "keyword": { "foreground": "#C586C0", "bold": true },
-            "keyword:pseudocode": { "foreground": "#4EC9B0" },
-            "keyword:aps145-pseudocode": { "foreground": "#DCDCAA" }
+            "keyword:pseudocode": { "foreground": "#4EC9B0" }
         }
     }
 }
@@ -387,10 +388,8 @@ The codebase is small on purpose. Everything flows one way: text → `ParsedDocu
 
 ```mermaid
 flowchart TD
-    F["<b>.pseudo file</b>"] --> D["FileDirectiveParser.ts<br/>reads @standard"]
-    F --> L["language ID<br/>(package.json)"]
-    D --> R["<b>standards.ts</b><br/>STANDARDS registry"]
-    L --> R
+    F["<b>.pseudo file</b>"] --> D["FileDirectiveParser.ts<br/>reads @standard directive"]
+    D --> R["<b>standards.ts</b><br/>STANDARDS registry<br/>(default when no directive)"]
     R -->|keywords| S["DocumentSemanticTokensProvider.ts"]
     R -->|parse| P["parse/Aps145Parser.ts<br/>parse/DefaultParser.ts"]
     P --> PD["ParsedDocument<br/>(parse/ParsedTypes.ts)"]
@@ -400,7 +399,7 @@ flowchart TD
     C --> W["render/FlowchartPanel.ts<br/>webview"]
     FC --> W
     S --> H["semantic highlighting"]
-    G["syntaxes/*.tmLanguage.json"] --> H2["grammar highlighting"]
+    F --> G["syntaxes/pseudocode.tmLanguage.json"] --> H2["grammar highlighting"]
 ```
 
 Parsers and generators are plain functions with **no VS Code dependencies**, so nearly everything can be developed and unit-tested without ever launching an Extension Development Host.
@@ -411,7 +410,7 @@ Parsers and generators are plain functions with **no VS Code dependencies**, so 
 |---|---|
 | Add a keyword to an existing dialect | `src/standards.ts` → `STANDARDS.<name>.keywords.keyword` |
 | Add a whole new dialect | `src/standards.ts` — one registry entry, see [below](#adding-a-standard) |
-| Change grammar highlighting (scopes, patterns) | `syntaxes/default.tmLanguage.json`, `syntaxes/aps145.tmLanguage.json` |
+| Change grammar highlighting (scopes, patterns) | `syntaxes/pseudocode.tmLanguage.json` |
 | Change which lines become which node type | `classifyContent()` in `parse/Aps145Parser.ts`, `classifyLine()` in `parse/DefaultParser.ts` |
 | Change flowchart **node shapes** | `nodeMarkup()` in `src/render/MermaidGenerator.ts` |
 | Change flowchart **edges**, branches, implicit `else` | `emitBlock()` / `emitDecisionEdges()` in `render/MermaidGenerator.ts` |
@@ -428,12 +427,12 @@ Parsers and generators are plain functions with **no VS Code dependencies**, so 
 
 Highlighting comes from **two independent layers**. Know which one you are changing:
 
-1. **TextMate grammars** (`syntaxes/*.tmLanguage.json`) — always active, no settings required. Regex-driven, scope-based. This is where `keyword.control.aps145`, `constant.numeric.step.aps145`, and friends are assigned. Each grammar's `repository` holds one named rule per construct (`decision-questions`, `step-numbers`, `interpolation`, `collection-methods`, …), which makes them the place to add a new *pattern*.
-2. **Semantic tokens** (`src/DocumentSemanticTokensProvider.ts`) — requires `editor.semanticHighlighting.enabled`. Driven by the flat keyword lists in `standards.ts` and `.pseudoconfig`. This is the place to add a new *word*.
+1. **TextMate grammar** (`syntaxes/pseudocode.tmLanguage.json`) — always active, no settings required. Regex-driven, scope-based. A single grammar covers both the C-style constructs (`keyword.control.pseudocode`, `meta.function`, …) and the APS145 ones (`keyword.control.aps145`, `constant.numeric.step.aps145`, …). Its `repository` holds one named rule per construct (`decision-questions`, `step-numbers`, `interpolation`, `collection-methods`, …), which makes it the place to add a new *pattern*. Because it is not directive-aware, APS145 patterns are matched on every `.pseudo` file; they are specific enough (uppercase keywords, numbered steps) that they rarely fire in plain C-style code.
+2. **Semantic tokens** (`src/DocumentSemanticTokensProvider.ts`) — requires `editor.semanticHighlighting.enabled`. Reads the `@<standard>` directive and colours that standard's keywords from `standards.ts` (plus `.pseudoconfig`). This is the place to add a new *word*, and the layer that makes highlighting truly directive-specific.
 
 Only the token types in `src/tokenTypes.ts` produce visible semantic highlighting; today that is `"keyword"` alone. Adding `"type"`, `"function"`, etc. means extending `tokenCodes`/`tokenTypesLegend` there and the `semanticTokenScopes` contribution in `package.json`.
 
-Both grammars already highlight any `@name` directive, so a new standard needs no grammar edit.
+The grammar already highlights any `@name` directive, so a new standard needs no grammar edit.
 
 ### Flowchart generation rules
 
@@ -475,7 +474,7 @@ Registering the entry is the whole job. With no other file to touch:
 
 Most keyword-style standards can reuse `parseDefaultDocument`, which handles `function`/`if`/`else`/`while`/`for` with `do...end`, braces, or indentation. Write a custom parser only if your standard has unusual structure; `parse/Aps145Parser.ts` (numbered steps, lettered branches) is a worked example.
 
-Optionally add a TextMate grammar (`syntaxes/*.tmLanguage.json` plus a `grammars` entry in `package.json`) if you want highlighting that doesn't depend on semantic tokens being enabled.
+Optionally extend the grammar (`syntaxes/pseudocode.tmLanguage.json`) with patterns for your standard if you want highlighting that doesn't depend on semantic tokens being enabled. Since one grammar serves every `.pseudo` file, keep new patterns specific enough not to fire on the other dialects.
 
 ---
 
@@ -493,7 +492,7 @@ Optionally add a TextMate grammar (`syntaxes/*.tmLanguage.json` plus a `grammars
 | `src/render/MermaidGenerator.ts` | `ParsedDocument` → Mermaid source (flowcharts + data-structure rectangles) |
 | `src/render/PseudocodeGenerator.ts` | `ParsedDocument` → canonical APS145 pseudocode text |
 | `src/render/FlowchartPanel.ts` | The webview panel that renders the diagrams |
-| `syntaxes/` | TextMate grammars (highlighting without semantic tokens) |
+| `syntaxes/pseudocode.tmLanguage.json` | The single TextMate grammar (highlighting without semantic tokens) |
 | `test/` | Unit tests (Node's built-in runner — no extra dependencies) |
 
 ```bash
@@ -509,7 +508,7 @@ Press <kbd>F5</kbd> to launch an Extension Development Host with the extension l
 
 ## Known limitations
 
-- Single-quoted strings are not stripped before *custom* keyword matching (`cleanText` only handles `"..."`), so a custom keyword inside a single-quoted string may still be semantically highlighted. This is deliberate: treating every `'` as a string delimiter would break on apostrophes in prose-style pseudocode (e.g. `Is the user's input valid?`).
+- Single-quoted strings are treated as plain text, both by the grammar and before *custom* keyword matching (`cleanText` only handles `"..."`). This is deliberate: treating every `'` as a string delimiter would break on apostrophes in prose-style pseudocode (e.g. `Is the user's input valid?`), which APS145 decision questions and `DISPLAY` text are full of. Use double quotes for string literals.
 - `do`/`end` blocks are not auto-closed — this previously misfired inside identifiers like `doSomething`. Use the `*do` snippets (`ifdo`, `functiondo`, …) to scaffold them. Bracket matching and auto-indentation for `do`/`end` still work.
 
 ---

@@ -1,7 +1,7 @@
 {
     "name": "pseudocodium",
     "displayName": "Pseudocodium",
-    "description": "Syntax highlighting, snippets, and offline Mermaid flowchart previews for pseudocode files (.pseudo, .aps), including the APS145 course standard.",
+    "description": "Syntax highlighting, snippets, and offline Mermaid flowchart previews for pseudocode (.pseudo) files, with per-file standard selection including the Seneca APS145 course standard.",
     "publisher": "realryanchoi",
     "license": "MIT",
     "icon": "logo.png",
@@ -38,30 +38,13 @@
                     ".pseudo"
                 ],
                 "configuration": "./language-configuration.json"
-            },
-            {
-                "id": "aps145-pseudocode",
-                "aliases": [
-                    "Pseudocode (APS145)",
-                    "aps145"
-                ],
-                "extensions": [
-                    ".aps",
-                    ".aps145"
-                ],
-                "configuration": "./language-configuration.json"
             }
         ],
         "grammars": [
             {
                 "language": "pseudocode",
-                "scopeName": "source.pseudocode.default",
-                "path": "./syntaxes/default.tmLanguage.json"
-            },
-            {
-                "language": "aps145-pseudocode",
-                "scopeName": "source.pseudocode.aps145",
-                "path": "./syntaxes/aps145.tmLanguage.json"
+                "scopeName": "source.pseudocode",
+                "path": "./syntaxes/pseudocode.tmLanguage.json"
             }
         ],
         "semanticTokenScopes": [
@@ -69,14 +52,7 @@
                 "language": "pseudocode",
                 "scopes": {
                     "keyword": [
-                        "keyword.control.pseudocode"
-                    ]
-                }
-            },
-            {
-                "language": "aps145-pseudocode",
-                "scopes": {
-                    "keyword": [
+                        "keyword.control.pseudocode",
                         "keyword.control.aps145"
                     ]
                 }
@@ -85,10 +61,6 @@
         "snippets": [
             {
                 "language": "pseudocode",
-                "path": "./snippets.json"
-            },
-            {
-                "language": "aps145-pseudocode",
                 "path": "./snippets.json"
             }
         ],
@@ -104,14 +76,14 @@
             "editor/title": [
                 {
                     "command": "pseudocodium.previewFlowchart",
-                    "when": "resourceLangId == pseudocode || resourceLangId == aps145-pseudocode",
+                    "when": "resourceLangId == pseudocode",
                     "group": "navigation"
                 }
             ],
             "commandPalette": [
                 {
                     "command": "pseudocodium.previewFlowchart",
-                    "when": "resourceLangId == pseudocode || resourceLangId == aps145-pseudocode"
+                    "when": "resourceLangId == pseudocode"
                 }
             ]
         }

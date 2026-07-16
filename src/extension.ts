@@ -33,15 +33,13 @@ export async function activate(context: vscode.ExtensionContext) {
 
     provider.baseIndex = mergeIndexes(...layers);
 
-    for (const lang of ["pseudocode", "aps145-pseudocode"]) {
-        context.subscriptions.push(
-            vscode.languages.registerDocumentSemanticTokensProvider(
-                { language: lang },
-                provider,
-                legend
-            )
-        );
-    }
+    context.subscriptions.push(
+        vscode.languages.registerDocumentSemanticTokensProvider(
+            { language: "pseudocode" },
+            provider,
+            legend
+        )
+    );
 
     // Command: generate and preview a Mermaid flowchart for the active pseudocode file
     context.subscriptions.push(
@@ -53,7 +51,6 @@ export async function activate(context: vscode.ExtensionContext) {
             }
             FlowchartPanel.createOrShow(
                 editor.document.getText(),
-                editor.document.languageId,
                 context.extensionUri
             );
         })

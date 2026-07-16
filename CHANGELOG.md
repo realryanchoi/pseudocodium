@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Single `.pseudo` file type, standard chosen by directive:**
+- `.pseudo` is now the one and only file type. The standard is selected purely by the `@<standard>` directive on the first line (`@aps145`, `@default`, `@generic`); with no directive, the default C-style standard applies
+- The two TextMate grammars are merged into one (`syntaxes/pseudocode.tmLanguage.json`, scope `source.pseudocode`) covering both C-style and APS145 constructs, so APS145 highlighting (step numbers, decision starters, `<var>` interpolation, collection methods, doc blocks) now works on any `.pseudo` file. `<var>`/`[var]` interpolation is also highlighted inside `DISPLAY` strings
+- **Removed** the `.aps` / `.aps145` extensions and the `aps145-pseudocode` language ID. Rename existing `.aps`/`.aps145` files to `.pseudo` and add `@aps145` at the top. The per-language colour rule `keyword:aps145-pseudocode` no longer applies — use `keyword:pseudocode` (semantic keywords are emitted for the single `pseudocode` language)
+- Single-quoted strings are no longer highlighted as strings by the grammar, matching the extension's existing stance for semantic matching: apostrophes are common in APS145 prose (`the user's input`), so `'` is treated as plain text. Use double quotes for string literals
+- `FlowchartPanel` drops its `languageId` argument; standard selection is directive-only
+
 **APS145-conformant data-structure diagram:**
 - The `Data Structures:` section renders as a flowchart with **one rectangle per structure** (APS145.md §2.2). Each rectangle shows the type name as a bold header above its attribute list, formatted exactly as the textbook writes a definition — `- name`, `- name (type: X)`, `- items (Collection of type: X)`, or `- note (free text)`
 - Definitions are declarations, not control flow, so no edges connect the boxes; they stack in dependency order (a referenced structure above the one that uses it)

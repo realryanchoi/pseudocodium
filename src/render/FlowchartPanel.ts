@@ -20,14 +20,14 @@ export class FlowchartPanel {
     // Public static entry point
     // ---------------------------------------------------------------------------
 
-    static createOrShow(text: string, languageId: string, extensionUri: vscode.Uri): void {
+    static createOrShow(text: string, extensionUri: vscode.Uri): void {
         const column = vscode.window.activeTextEditor
             ? vscode.ViewColumn.Beside
             : vscode.ViewColumn.One;
 
         if (FlowchartPanel._instance) {
             FlowchartPanel._instance._panel.reveal(column, true /* preserve focus */);
-            FlowchartPanel._instance._update(text, languageId);
+            FlowchartPanel._instance._update(text);
             return;
         }
 
@@ -43,7 +43,7 @@ export class FlowchartPanel {
             },
         );
 
-        FlowchartPanel._instance = new FlowchartPanel(panel, text, languageId, extensionUri);
+        FlowchartPanel._instance = new FlowchartPanel(panel, text, extensionUri);
     }
 
     // ---------------------------------------------------------------------------
@@ -53,11 +53,10 @@ export class FlowchartPanel {
     private constructor(
         panel: vscode.WebviewPanel,
         text: string,
-        languageId: string,
         private readonly _extensionUri: vscode.Uri,
     ) {
         this._panel = panel;
-        this._update(text, languageId);
+        this._update(text);
         this._panel.onDidDispose(() => this.dispose(), null, this._disposables);
     }
 
@@ -72,13 +71,13 @@ export class FlowchartPanel {
     // Internal rendering
     // ---------------------------------------------------------------------------
 
-    private _update(text: string, languageId: string): void {
-        // The `@<name>` directive wins; otherwise the file's language ID
-        // picks the standard; otherwise fall back to the default standard.
+    private _update(text: string): void {
+        // The `@<name>` directive at the top of the file selects the standard;
+        // with no directive, the default (C-style) standard is used.
         const directive = parseDirectives(text);
         const standard =
             (directive.standard !== undefined ? resolveStandard(directive.standard) : undefined)
-            ?? (languageId === 'aps145-pseudocode' ? STANDARDS.aps145 : STANDARDS.default);
+            ?? STANDARDS.default;
 
         const charts = generateMermaid(standard.parse(text));
         const mermaidUri = this._panel.webview.asWebviewUri(
