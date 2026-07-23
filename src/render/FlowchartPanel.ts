@@ -1,14 +1,23 @@
 /**
  * VSCode WebviewPanel that renders pseudocode as Mermaid flowcharts.
- * The parser is chosen from the standards registry (see ../standards.ts).
- * One panel instance is reused and updated as the editor changes.
+ * The parser is chosen from the file's standard (see ../standard/StandardRegistry.ts).
+ *
+ * A single panel instance is reused. It binds to the document it was opened
+ * for and live-updates as that document is edited (debounced), the way the
+ * built-in Markdown preview does. Re-running the command on a different file
+ * rebinds the panel to that file.
  */
 
 import * as vscode from 'vscode';
 import * as crypto  from 'crypto';
-import { generateMermaid, FunctionChart } from './MermaidGenerator';
-import { parseDirectives }            from '../FileDirectiveParser';
-import { STANDARDS, resolveStandard } from '../standards';
+import * as path    from 'path';
+import { generateMermaid, FunctionChart, LABEL_WRAP_CHARS } from './MermaidGenerator';
+import { parseDirectives }  from '../FileDirectiveParser';
+import { StandardRegistry } from '../standard/StandardRegistry';
+import { resolveParser }    from '../standard/parsers';
+
+/** Delay before re-rendering after an edit, so bursts of keystrokes coalesce. */
+const UPDATE_DEBOUNCE_MS = 250;
 
 export class FlowchartPanel {
     private static _instance: FlowchartPanel | undefined;
@@ -16,18 +25,27 @@ export class FlowchartPanel {
     private readonly _panel: vscode.WebviewPanel;
     private readonly _disposables: vscode.Disposable[] = [];
 
+    /** The document currently mirrored by the preview. */
+    private _sourceUri: vscode.Uri;
+    /** Pending debounced re-render, if any. */
+    private _debounce: ReturnType<typeof setTimeout> | undefined;
+
     // ---------------------------------------------------------------------------
     // Public static entry point
     // ---------------------------------------------------------------------------
 
-    static createOrShow(text: string, extensionUri: vscode.Uri): void {
+    static createOrShow(
+        document: vscode.TextDocument,
+        extensionUri: vscode.Uri,
+        registry: StandardRegistry,
+    ): void {
         const column = vscode.window.activeTextEditor
             ? vscode.ViewColumn.Beside
             : vscode.ViewColumn.One;
 
         if (FlowchartPanel._instance) {
+            FlowchartPanel._instance._bind(document);
             FlowchartPanel._instance._panel.reveal(column, true /* preserve focus */);
-            FlowchartPanel._instance._update(text);
             return;
         }
 
@@ -37,13 +55,13 @@ export class FlowchartPanel {
             { viewColumn: column, preserveFocus: true },
             {
                 enableScripts: true,
-                // Mermaid is bundled with the extension (media/mermaid.min.js)
+                // Mermaid is bundled with the extension (vendor/mermaid.min.js)
                 // so the preview works offline.
-                localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'media')],
+                localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'vendor')],
             },
         );
 
-        FlowchartPanel._instance = new FlowchartPanel(panel, text, extensionUri);
+        FlowchartPanel._instance = new FlowchartPanel(panel, document, extensionUri, registry);
     }
 
     // ---------------------------------------------------------------------------
@@ -52,16 +70,32 @@ export class FlowchartPanel {
 
     private constructor(
         panel: vscode.WebviewPanel,
-        text: string,
+        document: vscode.TextDocument,
         private readonly _extensionUri: vscode.Uri,
+        private readonly _registry: StandardRegistry,
     ) {
         this._panel = panel;
-        this._update(text);
+        this._sourceUri = document.uri;
+
+        // Live-update as the bound document is edited.
+        vscode.workspace.onDidChangeTextDocument(
+            e => {
+                if (e.document.uri.toString() === this._sourceUri.toString()) {
+                    this._scheduleUpdate(e.document.getText());
+                }
+            },
+            null,
+            this._disposables,
+        );
+
         this._panel.onDidDispose(() => this.dispose(), null, this._disposables);
+        this._render(document.getText());
+        this._panel.title = titleFor(document.uri);
     }
 
     dispose(): void {
         FlowchartPanel._instance = undefined;
+        if (this._debounce) { clearTimeout(this._debounce); this._debounce = undefined; }
         this._panel.dispose();
         for (const d of this._disposables) { d.dispose(); }
         this._disposables.length = 0;
@@ -71,17 +105,36 @@ export class FlowchartPanel {
     // Internal rendering
     // ---------------------------------------------------------------------------
 
-    private _update(text: string): void {
+    /** Point the preview at a (possibly new) document and render it immediately. */
+    private _bind(document: vscode.TextDocument): void {
+        this._sourceUri = document.uri;
+        if (this._debounce) { clearTimeout(this._debounce); this._debounce = undefined; }
+        this._panel.title = titleFor(document.uri);
+        this._render(document.getText());
+    }
+
+    /** Coalesce rapid edits into a single re-render. */
+    private _scheduleUpdate(text: string): void {
+        if (this._debounce) { clearTimeout(this._debounce); }
+        this._debounce = setTimeout(() => {
+            this._debounce = undefined;
+            this._render(text);
+        }, UPDATE_DEBOUNCE_MS);
+    }
+
+    private _render(text: string): void {
         // The `@<name>` directive at the top of the file selects the standard;
-        // with no directive, the default (C-style) standard is used.
+        // with no (or an unknown) directive, the default standard is used. The
+        // standard's flowchart parser is bound by name, falling back to `default`.
         const directive = parseDirectives(text);
         const standard =
-            (directive.standard !== undefined ? resolveStandard(directive.standard) : undefined)
-            ?? STANDARDS.default;
+            (directive.standard !== undefined ? this._registry.resolve(directive.standard) : undefined)
+            ?? this._registry.resolve('default');
+        const parse = resolveParser(standard?.flowchart?.parser) ?? resolveParser('default')!;
 
-        const charts = generateMermaid(standard.parse(text));
+        const charts = generateMermaid(parse(text));
         const mermaidUri = this._panel.webview.asWebviewUri(
-            vscode.Uri.joinPath(this._extensionUri, 'media', 'mermaid.min.js'),
+            vscode.Uri.joinPath(this._extensionUri, 'vendor', 'mermaid.min.js'),
         );
         this._panel.webview.html = buildHtml(charts, mermaidUri.toString());
     }
@@ -90,6 +143,11 @@ export class FlowchartPanel {
 // ---------------------------------------------------------------------------
 // HTML generation (module-level, no class state needed)
 // ---------------------------------------------------------------------------
+
+/** Panel tab title naming the previewed file, e.g. "Flowchart: main.pseudo". */
+function titleFor(uri: vscode.Uri): string {
+    return `Flowchart: ${path.basename(uri.fsPath)}`;
+}
 
 function escapeHtml(s: string): string {
     return s
@@ -156,9 +214,14 @@ function buildHtml(charts: FunctionChart[], mermaidSrc: string): string {
             border-bottom: 1px solid var(--rule);
         }
         .chart-block { margin-bottom: 1rem; }
+        /* Charts render at their natural size (useMaxWidth: false below) and
+           scroll horizontally when the panel is too narrow. Scaling them to fit
+           instead — the previous behaviour — shrank label text to nothing in a
+           side-by-side panel. */
         .mermaid { background: transparent; overflow-x: auto; }
-        /* Mermaid SVG inherits text colour in dark themes */
-        .mermaid svg { max-width: 100%; height: auto; }
+        /* Mermaid SVG inherits text colour in dark themes. No max-width: it
+           would re-introduce the shrink-to-fit that useMaxWidth: false avoids. */
+        .mermaid svg { display: block; }
         .empty {
             color: var(--dim);
             font-style: italic;
@@ -177,7 +240,15 @@ function buildHtml(charts: FunctionChart[], mermaidSrc: string): string {
         mermaid.initialize({
             startOnLoad: true,
             theme: useDark ? 'dark' : 'default',
-            flowchart: { curve: 'linear', useMaxWidth: true },
+            flowchart: {
+                curve: 'linear',
+                // Render at natural size and let .mermaid scroll instead of
+                // scaling the whole chart down to the panel width.
+                useMaxWidth: false,
+                // Room for a full LABEL_WRAP_CHARS line, so Mermaid does not
+                // wrap a second time on top of the generator's <br/> breaks.
+                wrappingWidth: ${LABEL_WRAP_CHARS * 9},
+            },
             securityLevel: 'loose',
         });
     </script>

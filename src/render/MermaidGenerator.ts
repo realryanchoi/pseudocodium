@@ -82,8 +82,8 @@ function structId(name: string): string {
 
 /** One structure as a single flowchart rectangle: bold name over its attributes. */
 function structNode(struct: ParsedStructure): string {
-    const header = `<b>${escLabel(struct.name)}</b>`;
-    const attrs  = struct.attributes.map(a => escLabel(formatAttribute(a)));
+    const header = `<b>${wrapLabel(escLabel(struct.name))}</b>`;
+    const attrs  = struct.attributes.map(a => wrapLabel(escLabel(formatAttribute(a))));
     const label  = [header, ...attrs].join('<br/>');
     return `    ${structId(struct.name)}["${label}"]`;
 }
@@ -133,9 +133,88 @@ function escLabel(text: string): string {
         .replace(/\r/g, '');
 }
 
+// ---------------------------------------------------------------------------
+// Label wrapping
+//
+// Mermaid only breaks label text on whitespace, and only up to its
+// `wrappingWidth` (see FlowchartPanel's mermaid.initialize). Pseudocode labels
+// routinely exceed that — a DISPLAY string is a full sentence, and an APS145
+// identifier (`databaseConnectionStringForPrimaryReplica`) is a single
+// unbreakable word. Left alone, one long word forces a node hundreds of pixels
+// wide, so the chart is scaled down until its text is unreadable.
+//
+// Wrapping here rather than in CSS keeps node width deterministic: the emitted
+// `<br/>` breaks bound every line to LABEL_WRAP_CHARS, so no node can be wider
+// than that regardless of how the webview measures text.
+// ---------------------------------------------------------------------------
+
+/**
+ * Maximum rendered characters per label line. Kept in step with the
+ * `wrappingWidth` passed to mermaid.initialize (FlowchartPanel), which must be
+ * wide enough to hold this many characters or Mermaid re-wraps on top of us.
+ */
+export const LABEL_WRAP_CHARS = 32;
+
+/**
+ * Split escaped text into units that each render as one character, so line
+ * lengths are measured in rendered characters. escLabel emits Mermaid named
+ * entities (`#quot;`), which are six source characters but one glyph — and
+ * must never be split down the middle.
+ */
+function toCells(escaped: string): string[] {
+    return escaped.match(/#(?:quot|amp|lt|gt);|[\s\S]/g) ?? [];
+}
+
+/** Break a word with no wrap opportunity (a long identifier) into max-width chunks. */
+function hardSplit(word: string, max: number): string[] {
+    const cells = toCells(word);
+    if (cells.length <= max) { return [word]; }
+
+    const parts: string[] = [];
+    for (let i = 0; i < cells.length; i += max) {
+        parts.push(cells.slice(i, i + max).join(''));
+    }
+    return parts;
+}
+
+/** Greedily fill lines of at most `max` rendered characters. */
+function wrapLine(line: string, max: number): string[] {
+    const lines: string[] = [];
+    let current = '';
+
+    for (const word of line.split(/\s+/)) {
+        if (word === '') { continue; }
+
+        for (const piece of hardSplit(word, max)) {
+            if (current === '') {
+                current = piece;
+            } else if (toCells(current).length + 1 + toCells(piece).length <= max) {
+                current += ' ' + piece;
+            } else {
+                lines.push(current);
+                current = piece;
+            }
+        }
+    }
+
+    if (current !== '') { lines.push(current); }
+    return lines;
+}
+
+/**
+ * Wrap already-escaped label text for display in a node or on an edge.
+ * Newlines in the source label are hard breaks and are always honoured.
+ */
+function wrapLabel(escaped: string, max: number = LABEL_WRAP_CHARS): string {
+    return escaped
+        .split('\n')
+        .flatMap(line => wrapLine(line, max))
+        .join('<br/>');
+}
+
 /** Mermaid node shape markup for a given step. */
 function nodeMarkup(id: string, step: ParsedStep): string {
-    const lbl = escLabel(step.label).replace(/\n/g, '<br/>');
+    const lbl = wrapLabel(escLabel(step.label));
     switch (step.type) {
         case 'decision': return `${id}{"${lbl}"}`;
         case 'end':      return `${id}(["${lbl}"])`;
@@ -251,7 +330,7 @@ function generateFunctionChart(fn: ParsedFunction): string {
 
     const ctx: EmitContext = {
         fnPrefix,
-        defs:  [`    ${startId}(["${escLabel(`Start: ${fn.name}`)}"])`],
+        defs:  [`    ${startId}(["${wrapLabel(escLabel(`Start: ${fn.name}`))}"])`],
         edges: [],
         resolveTarget: makeTargetResolver(fn, fnPrefix),
         termId,
@@ -358,7 +437,7 @@ function emitDecisionEdges(
 
     for (const branch of branches) {
         const branchPath = `${decisionPath}.${branch.letter}`;
-        const label      = escLabel(branch.label);
+        const label      = wrapLabel(escLabel(branch.label));
 
         if (branch.steps.length === 0) {
             if (fallthroughId) {
@@ -384,7 +463,7 @@ function emitDecisionEdges(
     const needsImplicit = branches.length === 1 || (branches.length > 1 && allTerminate);
 
     if (needsImplicit && fallthroughId) {
-        const elseLabel = escLabel(inferElseLabel(branches.map(b => b.label)));
+        const elseLabel = wrapLabel(escLabel(inferElseLabel(branches.map(b => b.label))));
         pushEdge(ctx, `    ${decisionId} -->|"${elseLabel}"| ${fallthroughId}`, fallthroughId);
     }
 }

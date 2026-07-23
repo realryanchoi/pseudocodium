@@ -17,7 +17,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release history.
 - [Features](#features) — [highlighting](#syntax-highlighting), [snippets](#snippets), [diagram preview](#diagram-preview), [standards](#pseudocode-standards), [custom keywords](#custom-keywords), [colours](#customising-keyword-colours)
 - [**Extending Pseudocodium**](#extending-pseudocodium) — the developer's map: where to change what
 - [Development](#development)
-- [Known limitations](#known-limitations) · [Roadmap](ROADMAP.md) · [TODO](TODO.md)
+- [Known limitations](#known-limitations) · [TODO](TODO.md)
 
 ---
 
@@ -227,7 +227,11 @@ Run **Pseudocodium: Preview Flowchart** from the Command Palette (or click the i
 1. **One data-structures section** — one rectangle per structure — if the file declares any.
 2. **One flowchart per function**, in source order.
 
+> **Note on APS145 §1** ("one flowchart per solution"): the preview deliberately renders one flowchart *per function* instead, because a function-level view is far more useful while writing and reviewing code. Compose the per-function charts mentally (or read them top-down from `main()`) for the whole-solution picture.
+
 Mermaid.js is bundled with the extension, so the preview works **offline**.
+
+The preview **updates live** as you edit the file (debounced), so you can watch the flowchart change while you type — no need to re-run the command. Re-running it on a different file rebinds the preview to that file.
 
 The parser is chosen by the file's `@<standard>` directive if present, otherwise the default parser.
 
@@ -330,7 +334,7 @@ When several keyword sources are active they merge in this order, later sources 
 2. Global config (`~/.pseudoconfig`)
 3. Workspace config (`.pseudoconfig`)
 
-> Reload the extension after editing a config file. Both prerequisites and merge order also apply to the built-in standards above.
+> After editing a config file, run **Pseudocodium: Reload Standards** from the Command Palette to apply the changes — no window reload needed. Both prerequisites and merge order also apply to the built-in standards above.
 
 ---
 
@@ -338,20 +342,25 @@ When several keyword sources are active they merge in this order, later sources 
 
 All highlighting is recolourable with standard editor settings — no config file needed.
 
-**Semantic keywords** (standards + `.pseudoconfig`) are emitted as the semantic token type `keyword`:
+**Semantic tokens** carry all per-standard vocabulary. A standard groups its words into token types (`keyword`, `type`, `function`, `constant`, `operator`, `decision`), each independently recolourable:
 
 ```json
 {
     "editor.semanticTokenColorCustomizations": {
         "rules": {
-            "keyword": { "foreground": "#C586C0", "bold": true },
-            "keyword:pseudocode": { "foreground": "#4EC9B0" }
+            "keyword":  { "foreground": "#C586C0", "bold": true },
+            "decision": { "foreground": "#569CD6" },
+            "constant": { "foreground": "#4FC1FF" },
+            "type":     { "foreground": "#4EC9B0" },
+            "operator": { "foreground": "#D4D4D4" }
         }
     }
 }
 ```
 
-**Grammar (TextMate) scopes** are recoloured per scope:
+These apply only to files whose `@<name>` directive selects a standard — highlighting is directive-scoped, so an `@aps145` file's words never colour a `@default` file. The token types a standard may use are defined in `src/tokenTypes.ts`.
+
+**Grammar (TextMate) scopes** cover only the standard-neutral base — comments, strings, numbers, and the `@directive` line — and are recoloured per scope:
 
 ```json
 {
@@ -368,17 +377,13 @@ All highlighting is recolourable with standard editor settings — no config fil
 
 | Scope | What it colours |
 |---|---|
-| `keyword.control.pseudocode` | Default-dialect keywords (`if`, `while`, `return`, …) |
-| `keyword.operator.logical.pseudocode` | `and`, `or`, `not`, `&&`, `\|\|`, `!` |
-| `storage.type.function.pseudocode` | `function` / `procedure` |
-| `string.quoted.double.pseudocode` | Strings |
-| `keyword.control.aps145` | APS145 statement keywords (`DECLARE`, `ASSIGN`, `DISPLAY`, …) |
-| `keyword.control.decision.aps145` | APS145 decision starters (`Is`, `Does`, `What`, …) |
-| `constant.numeric.step.aps145` | APS145 step numbers (`1.`, `2.`) |
-| `support.function.builtin.aps145` | APS145 collection methods (`.ADD`, `.NEXT`, …) |
-| `variable.other.interpolated.aps145` | `<varName>` interpolation |
+| `comment.line.double-slash.pseudocode` | `//` line comments |
+| `comment.block.pseudocode` | `/* … */` block comments |
+| `string.quoted.double.pseudocode` | Double-quoted strings |
+| `constant.numeric.integer.pseudocode`, `constant.numeric.float.pseudocode` | Numbers |
+| `keyword.other.directive.pseudocode` | The `@<name>` directive line |
 
-Use **Developer: Inspect Editor Tokens and Scopes** to find the scope under the cursor.
+Everything else — keywords, decision starters, constants, type annotations — is coloured by the **semantic** layer above (the grammar is standard-neutral by design; see [docs/standard-system.md](docs/standard-system.md) §2). Use **Developer: Inspect Editor Tokens and Scopes** to find the scope or semantic type under the cursor.
 
 ---
 
@@ -423,16 +428,16 @@ Parsers and generators are plain functions with **no VS Code dependencies**, so 
 | Change bracket matching, auto-closing, comments | `language-configuration.json` |
 | Register a language, file extension, or command | `package.json` → `contributes` |
 
-### Grammar styles
+### Highlighting layers
 
 Highlighting comes from **two independent layers**. Know which one you are changing:
 
-1. **TextMate grammar** (`syntaxes/pseudocode.tmLanguage.json`) — always active, no settings required. Regex-driven, scope-based. A single grammar covers both the C-style constructs (`keyword.control.pseudocode`, `meta.function`, …) and the APS145 ones (`keyword.control.aps145`, `constant.numeric.step.aps145`, …). Its `repository` holds one named rule per construct (`decision-questions`, `step-numbers`, `interpolation`, `collection-methods`, …), which makes it the place to add a new *pattern*. Because it is not directive-aware, APS145 patterns are matched on every `.pseudo` file; they are specific enough (uppercase keywords, numbered steps) that they rarely fire in plain C-style code.
-2. **Semantic tokens** (`src/DocumentSemanticTokensProvider.ts`) — requires `editor.semanticHighlighting.enabled`. Reads the `@<standard>` directive and colours that standard's keywords from `standards.ts` (plus `.pseudoconfig`). This is the place to add a new *word*, and the layer that makes highlighting truly directive-specific.
+1. **TextMate grammar** (`syntaxes/pseudocode.tmLanguage.json`) — always active, no settings required, but **cannot be made directive-aware** (VS Code loads grammars statically by scope name). It is therefore deliberately **standard-neutral**: it colours only universal tokens — comments, strings, numbers, and the `@directive` line. It is *not* the place to add per-standard vocabulary; doing so would bleed onto every `.pseudo` file regardless of directive.
+2. **Semantic tokens** (`src/DocumentSemanticTokensProvider.ts`) — requires `editor.semanticHighlighting.enabled`. Reads the `@<name>` directive and colours that standard's words, resolved from the **standard files** by `src/standard/StandardRegistry.ts` (plus the `.pseudoconfig` overlay). This is where all per-standard highlighting lives, and the only layer that is directive-scoped. Add a new *word* by editing a `standards/*.json` bucket.
 
-Only the token types in `src/tokenTypes.ts` produce visible semantic highlighting; today that is `"keyword"` alone. Adding `"type"`, `"function"`, etc. means extending `tokenCodes`/`tokenTypesLegend` there and the `semanticTokenScopes` contribution in `package.json`.
+A standard groups its words into the token types listed in `src/tokenTypes.ts` (`keyword`, `type`, `function`, `constant`, `operator`, `decision`). Each maps to a TextMate scope via the `semanticTokenScopes` contribution in `package.json`; adding a new token type means extending both. See [docs/standard-system.md](docs/standard-system.md) §2 for why the split is structured this way.
 
-The grammar already highlights any `@name` directive, so a new standard needs no grammar edit.
+The grammar highlights any `@name` directive, and standards are pure data, so a new standard needs no grammar or code edit.
 
 ### Flowchart generation rules
 
@@ -449,32 +454,29 @@ Structure IDs are prefixed (`struct_RecipeInfo`) and the real name is carried by
 
 ### Adding a standard
 
-If custom `.pseudoconfig` keywords aren't enough — say you want your own flowchart parsing, or you want the standard to ship with the extension — everything that defines a standard lives in **one registry entry** in [`src/standards.ts`](src/standards.ts):
+A pseudocode **standard** is data, not code — a JSON file loaded by `src/standard/StandardRegistry.ts`. The built-in `aps145` / `default` / `generic` standards ship as `standards/*.json` using the exact shape any user writes. See **[docs/standard-system.md](docs/standard-system.md)** for the full format and design.
 
-```ts
-export const STANDARDS: Record<string, PseudocodeStandard> = {
-    // ...existing standards...
-    mystandard: {
-        description: "My course's pseudocode conventions",
-        keywords: {
-            keyword: ["BEGIN", "FINISH", "SHOW", "ASK", /* ... */],
-        },
-        // Reuse an existing parser, or write your own:
-        // (text: string) => ParsedDocument — see src/parse/ParsedTypes.ts
-        parse: parseDefaultDocument,
+A standard file names its directive, its highlight words (grouped by token type), and how it produces flowcharts — either binding a shipped parser by name or (planned) supplying data-driven rules:
+
+```jsonc
+// standards/mystandard.json  →  @mystandard
+{
+    "name": "mystandard",
+    "description": "My course's pseudocode conventions",
+    "highlight": {
+        "keyword": ["BEGIN", "FINISH", "SHOW", "ASK"]
     },
-};
+    "flowchart": { "parser": "default" }   // or "aps145"
+}
 ```
 
-Registering the entry is the whole job. With no other file to touch:
+The registry resolves `@<name>` across three layers, later overriding earlier: bundled (`<ext>/standards`), global (`~/.pseudocodium/standards`), then workspace (`<workspace>/.pseudocodium/standards`). So a user can drop a `standards/aps145.json` next to their project to retune the course standard without forking the extension.
 
-- `@mystandard` at the top of a file activates the standard (the directive parser accepts any `@name` and validates it against the registry)
-- The `keywords` set drives semantic highlighting for files carrying the directive
-- **Preview Flowchart** uses your `parse` function for those files
+**To author your own:** save the JSON above as `~/.pseudocodium/standards/<name>.json` (global) or `<workspace>/.pseudocodium/standards/<name>.json` (project-local), write `@<name>` on the first line of a `.pseudo` file, and run **Pseudocodium: Reload Standards** — no window reload needed.
 
-Most keyword-style standards can reuse `parseDefaultDocument`, which handles `function`/`if`/`else`/`while`/`for` with `do...end`, braces, or indentation. Write a custom parser only if your standard has unusual structure; `parse/Aps145Parser.ts` (numbered steps, lettered branches) is a worked example.
+Shipped flowchart parsers are registered by name in `src/standard/parsers.ts` (`aps145`, `default`). Most keyword-based dialects bind `default`, which handles `function`/`if`/`else`/`while`/`for` with `do...end`, braces, or indentation. `parse/Aps145Parser.ts` (numbered steps, lettered branches) is the worked example for a genuinely different structure.
 
-Optionally extend the grammar (`syntaxes/pseudocode.tmLanguage.json`) with patterns for your standard if you want highlighting that doesn't depend on semantic tokens being enabled. Since one grammar serves every `.pseudo` file, keep new patterns specific enough not to fire on the other dialects.
+> **Note:** the coarse TextMate grammar (`syntaxes/pseudocode.tmLanguage.json`) is *not* directive-aware and cannot be — so it stays standard-neutral, and all per-standard colouring rides on the semantic layer above. See docs/standard-system.md §2.
 
 ---
 
@@ -482,10 +484,13 @@ Optionally extend the grammar (`syntaxes/pseudocode.tmLanguage.json`) with patte
 
 | Path | What it is |
 |---|---|
-| `src/extension.ts` | Activation: registers the semantic-tokens provider and the Preview Flowchart command |
-| `src/standards.ts` | **The registry.** One entry per pseudocode standard: keywords + flowchart parser |
+| `src/extension.ts` | Activation: loads standards, registers the semantic-tokens provider and the Preview Flowchart command |
+| `standards/*.json` | **Bundled standards.** Built-in `aps145`/`default`/`generic` in the user-authorable standard format |
+| `src/standard/StandardRegistry.ts` | Loads + resolves standards (bundled → global → workspace), `extends`, overlay |
+| `src/standard/parsers.ts` | Shipped flowchart parsers, selectable by a standard's `flowchart.parser` name |
+| `src/standard/Standard.ts` | The `Standard` type and flowchart-rule vocabulary |
 | `src/DocumentSemanticTokensProvider.ts` | Semantic keyword highlighting |
-| `src/Config.ts`, `src/FileDirectiveParser.ts` | `.pseudoconfig` loading and `@standard` directive parsing |
+| `src/Config.ts`, `src/FileDirectiveParser.ts` | `.pseudoconfig` loading and `@<name>` directive parsing |
 | `src/parse/Aps145Parser.ts`, `src/parse/DefaultParser.ts` | Text → `ParsedDocument` (plain functions, no VS Code APIs) |
 | `src/parse/ParsedTypes.ts` | Shared parse-model types the renderers consume |
 | `src/parse/Structures.ts` | Data-structure collection, attribute parsing, dependency ordering |
@@ -515,7 +520,7 @@ Press <kbd>F5</kbd> to launch an Extension Development Host with the extension l
 
 ## Roadmap & maintainer notes
 
-Planned work, priorities, and the maintainer-only release steps (Visual Studio Marketplace publishing, the contributor clean-up review) now live in **[ROADMAP.md](ROADMAP.md)**. The concrete near-term checklist is in **[TODO.md](TODO.md)**.
+Planned work, priorities, and the maintainer-only release steps (Visual Studio Marketplace publishing) live in **[TODO.md](TODO.md)** — a single prioritized list, with a "Cut" section recording what was deliberately left out.
 
 ---
 

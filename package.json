@@ -54,6 +54,21 @@
                     "keyword": [
                         "keyword.control.pseudocode",
                         "keyword.control.aps145"
+                    ],
+                    "type": [
+                        "storage.type.pseudocode"
+                    ],
+                    "function": [
+                        "entity.name.function.pseudocode"
+                    ],
+                    "constant": [
+                        "constant.language.pseudocode"
+                    ],
+                    "operator": [
+                        "keyword.operator.pseudocode"
+                    ],
+                    "decision": [
+                        "keyword.control.conditional.pseudocode"
                     ]
                 }
             }
@@ -70,6 +85,11 @@
                 "title": "Preview Flowchart",
                 "category": "Pseudocodium",
                 "icon": "$(type-hierarchy)"
+            },
+            {
+                "command": "pseudocodium.reloadStandards",
+                "title": "Reload Standards",
+                "category": "Pseudocodium"
             }
         ],
         "menus": {
@@ -84,6 +104,9 @@
                 {
                     "command": "pseudocodium.previewFlowchart",
                     "when": "resourceLangId == pseudocode"
+                },
+                {
+                    "command": "pseudocodium.reloadStandards"
                 }
             ]
         }

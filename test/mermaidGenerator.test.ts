@@ -3,7 +3,23 @@ import assert from 'node:assert/strict';
 
 import { parseDocument } from '../src/parse/Aps145Parser';
 import { parseDefaultDocument } from '../src/parse/DefaultParser';
-import { generateMermaid } from '../src/render/MermaidGenerator';
+import { generateMermaid, LABEL_WRAP_CHARS } from '../src/render/MermaidGenerator';
+
+/** Chart text with display-only line breaks flattened back to spaces. */
+function unwrapped(mermaid: string): string {
+    return mermaid.replace(/<br\/>/g, ' ');
+}
+
+/** Rendered length of a label line: a Mermaid named entity is one glyph. */
+function renderedLength(line: string): number {
+    return (line.match(/#(?:quot|amp|lt|gt);|[\s\S]/g) ?? []).length;
+}
+
+/** Every label line in the chart, split on the <br/> breaks the generator emits. */
+function labelLines(mermaid: string): string[] {
+    const labels = [...mermaid.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(m => m[1]);
+    return labels.flatMap(l => l.split('<br/>')).map(l => l.replace(/<\/?b>/g, ''));
+}
 
 /** Every `-. REPEAT .->` edge must point at a node that is defined in the chart. */
 function assertRepeatEdgesResolve(mermaid: string): void {
@@ -173,7 +189,11 @@ Main ()
 1. End
 `);
     const structChart = generateMermaid(doc)[0].mermaid;
-    assert.ok(structChart.includes('struct_ClassRoster["<b>ClassRoster</b><br/>- students (Collection of type: Student)"]'));
+    // Long attributes are wrapped for display, so compare with breaks flattened:
+    // the point of issue #6 is that no part of the text is dropped or mangled.
+    assert.ok(unwrapped(structChart).includes(
+        'struct_ClassRoster["<b>ClassRoster</b> - students (Collection of type: Student)"]',
+    ));
     // Dependency ordering still places the element type's box before the owner's.
     const studentIdx = structChart.indexOf('struct_Student[');
     const rosterIdx  = structChart.indexOf('struct_ClassRoster[');
@@ -210,4 +230,81 @@ Main ()
 `);
     const charts = generateMermaid(doc);
     assert.ok(!charts.some(c => c.title === 'Data Structures'));
+});
+
+// ---------------------------------------------------------------------------
+// Label wrapping
+//
+// Mermaid only breaks labels on whitespace, so a long sentence or a single
+// long identifier would otherwise force a node wide enough that the whole
+// chart is scaled down to illegibility in the preview panel.
+// ---------------------------------------------------------------------------
+
+test('a long label is wrapped so no line exceeds the wrap width', () => {
+    const doc = parseDocument(`Main ()
+1. DISPLAY: "The operation completed successfully and the record was written to the primary replica."
+2. End
+`);
+    const chart = generateMermaid(doc)[0].mermaid;
+
+    for (const line of labelLines(chart)) {
+        assert.ok(
+            renderedLength(line) <= LABEL_WRAP_CHARS,
+            `label line exceeds ${LABEL_WRAP_CHARS} chars: ${JSON.stringify(line)}`,
+        );
+    }
+    // Wrapping is display-only: every word survives.
+    assert.ok(unwrapped(chart).includes(
+        'DISPLAY: #quot;The operation completed successfully and the record was written to the primary replica.#quot;',
+    ));
+});
+
+test('a word with no wrap opportunity is broken rather than widening the node', () => {
+    const doc = parseDocument(`Main ()
+1. DECLARE:
+    aVeryLongVariableNameThatCannotBeWrappedAnywhereBecauseItHasNoSpaces
+2. End
+`);
+    const chart = generateMermaid(doc)[0].mermaid;
+
+    for (const line of labelLines(chart)) {
+        assert.ok(
+            renderedLength(line) <= LABEL_WRAP_CHARS,
+            `label line exceeds ${LABEL_WRAP_CHARS} chars: ${JSON.stringify(line)}`,
+        );
+    }
+    // The identifier is split across lines, but no character is lost.
+    assert.ok(
+        unwrapped(chart).replace(/ /g, '')
+            .includes('aVeryLongVariableNameThatCannotBeWrappedAnywhereBecauseItHasNoSpaces'),
+    );
+});
+
+test('wrapping never splits a Mermaid named entity in half', () => {
+    // Each `"` becomes the six-character entity `#quot;` but renders as one
+    // glyph; a break inside it would emit a literal `#quo` into the label.
+    const doc = parseDocument(`Main ()
+1. DISPLAY: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" and "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+2. End
+`);
+    const chart = generateMermaid(doc)[0].mermaid;
+    const broken = chart.replace(/#(?:quot|amp|lt|gt);/g, '');
+    assert.ok(!broken.includes('#'), `entity split across lines:\n${chart}`);
+});
+
+test('a long branch label is wrapped on the decision edge', () => {
+    const doc = parseDocument(`@aps145
+Main ()
+1. Is the supplied configuration record valid?
+    A. YES (the record is present, non-empty and syntactically well formed):
+        1. DISPLAY: "ok"
+2. End
+`);
+    const chart = generateMermaid(doc)[0].mermaid;
+    const edgeLabel = /-->\|"([^"]*)"\|/.exec(chart);
+    assert.ok(edgeLabel, `expected a labelled decision edge:\n${chart}`);
+    assert.ok(edgeLabel[1].includes('<br/>'), `branch label was not wrapped: ${edgeLabel[1]}`);
+    for (const line of edgeLabel[1].split('<br/>')) {
+        assert.ok(renderedLength(line) <= LABEL_WRAP_CHARS);
+    }
 });

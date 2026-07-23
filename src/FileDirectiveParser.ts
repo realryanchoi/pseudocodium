@@ -4,15 +4,15 @@
 export interface FileDirectives {
     /**
      * The name of the standard to apply, exactly as written (e.g. `"aps145"`).
-     * Validated downstream against the standards registry via
-     * `resolveStandard()`; an unknown name is silently ignored there.
+     * Validated downstream against the standard registry via
+     * `StandardRegistry.resolve()`; an unknown name is silently ignored there.
      */
     standard?: string;
 }
 
-// Any `@name` on its own line. The name is validated against the standards
-// registry downstream, so adding a standard to STANDARDS (standards.ts) makes
-// its directive work without touching this file.
+// Any `@name` on its own line. The name is validated against the standard
+// registry downstream, so adding a `standards/<name>.json` file makes its
+// directive work without touching this file.
 const DIRECTIVE_RE = /^@([a-zA-Z][a-zA-Z0-9_-]*)\s*$/;
 
 /**

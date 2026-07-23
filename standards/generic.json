@@ -1,0 +1,22 @@
+{
+    "name": "generic",
+    "description": "Minimal language-agnostic keyword set",
+    "extends": null,
+    "highlight": {
+        "keyword": [
+            "IF", "ELSE", "END",
+            "WHILE", "FOR", "FOREACH",
+            "RETURN", "FUNCTION",
+            "INPUT", "OUTPUT"
+        ],
+        "operator": [
+            "AND", "OR", "NOT"
+        ],
+        "constant": [
+            "TRUE", "FALSE", "NULL"
+        ]
+    },
+    "flowchart": {
+        "parser": "default"
+    }
+}

@@ -9,7 +9,7 @@ out
 out-test
 
 # claude
-.claude
+.claude/
 
 # ignore .vsix files until ready
 *.vsix
@@ -17,6 +17,8 @@ out-test
 # ignore commits practice
 COMMITS.md
 
-# ignore class files
-/examples/aps145/
-/examples/c/
+# ignore internal docs (for now)
+/docs/
+
+# ignore example files (for now)
+/examples/

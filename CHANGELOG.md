@@ -1,5 +1,32 @@
 # Change Log
 
+## Unreleased
+
+**Directive-scoped highlighting — standards no longer bleed across files:**
+- Per-standard highlighting now lives entirely in the **semantic-token layer**, which is directive-scoped: an `@aps145` file's vocabulary only colours `@aps145` files, an `@default` file's only colours `@default` files, and so on. Previously the shared TextMate grammar coloured APS145 constructs (step numbers, decision starters, collection methods, …) on *every* `.pseudo` file regardless of directive
+- Standards now group their words into distinct semantic token types — `keyword`, `type`, `function`, `constant`, `operator`, `decision` (was a single `keyword` type) — so e.g. APS145 decision starters, constants (`NOW`/`EMPTY`/`TRUE`), and type words each get their own colour. Recolour any of them via `editor.semanticTokenColorCustomizations`
+- The TextMate grammar is now **standard-neutral**: it colours only comments, strings, numbers, and the `@directive` line. It cannot be made directive-aware (VS Code loads grammars statically), so keeping it neutral is what stops the cross-standard bleed
+- **Consequence:** APS145 *structural* highlighting that only the grammar could do — step numbers (`1.`), sub-step letters (`A.`), `<var>` string interpolation, `.ADD`/`.NEXT` collection methods, `::Year` date selectors, `[BUTTON: …]` UI elements, `(type: X)` annotations, and `---`/`Description:` doc-block labels — is no longer coloured, because the word-level semantic layer cannot match those non-identifier patterns. Word-level highlighting (keywords, decisions, constants, types) is unaffected and now directive-correct. Restoring per-standard *structural* highlighting is future work (see TODO.md)
+- Files with **no** `@directive` now show only the neutral base (comments/strings/numbers) — no opinionated keyword colouring, by design
+
+**Standards are now data (internal groundwork):**
+- Pseudocode standards are no longer hardcoded in `src/standards.ts` (removed). A standard is now a JSON file (`standards/*.json`) loaded by `src/standard/StandardRegistry.ts`; the built-in `aps145`/`default`/`generic` standards ship in that same user-authorable format. Standards resolve across three layers — bundled → global `~/.pseudocodium/standards` → workspace `.pseudocodium/standards` — with later layers overriding earlier and optional `extends` inheritance, so a course standard like `@aps145` can be retuned locally without forking
+- Shipped flowchart parsers are selected by name (`flowchart.parser`) via `src/standard/parsers.ts`
+- Legacy `.pseudoconfig` custom keywords are modelled as a single always-applied `custom` overlay standard rather than a separate index, collapsing two highlight paths into one
+- The same keywords highlight for the same directives and flowcharts render identically; this is the plumbing for the directive-scoped, fully customizable standards above (see [docs/standard-system.md](docs/standard-system.md))
+
+**Reload Standards command:**
+- New **Pseudocodium: Reload Standards** command re-reads standard files and `.pseudoconfig` from disk and refreshes highlighting, so edits to those apply without reloading the window
+
+**Live flowchart preview:**
+- The **Preview Flowchart** panel now updates automatically as you edit the source file (debounced ~250 ms), instead of only re-rendering when the command is re-run. The panel binds to the document it was opened for; re-running the command on a different file rebinds it, and the panel tab is titled after the previewed file (`Flowchart: main.pseudo`)
+
+**Internal:**
+- The semantic-tokens provider evicts a document's cached keyword index when that document closes, so the per-document cache no longer grows for the lifetime of the session
+- `media/` (the bundled Mermaid.js) is renamed to `vendor/` — it holds a third-party dependency, not extension media/assets
+- The pure tokenisation logic (`cleanText`, `buildCommentStates`, `extractTokens`, …) moved out of the `vscode`-bound provider into `src/tokenize.ts` and is now unit-tested (`test/tokenize.test.ts`)
+- `ROADMAP.md` merged into `TODO.md` as a single prioritized list with an explicit "Cut" section; several speculative items (LSP, config-schema validation, esbuild, single-quote matching, a formatter command) were dropped to keep scope lean
+
 ## 0.8.0
 
 **Single `.pseudo` file type, standard chosen by directive:**

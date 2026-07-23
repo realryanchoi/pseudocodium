@@ -1,0 +1,30 @@
+{
+    "name": "default",
+    "description": "Generic C-style pseudocode (function/if/while with do...end, braces, or indentation)",
+    "extends": null,
+    "highlight": {
+        "keyword": [
+            "BEGIN", "END",
+            "IF", "THEN", "ELSE", "END IF",
+            "WHILE", "DO", "END WHILE",
+            "FOR", "TO", "STEP", "END FOR",
+            "FOREACH",
+            "SWITCH", "CASE", "DEFAULT", "END SWITCH",
+            "FUNCTION", "PROCEDURE", "SUBROUTINE", "RETURN",
+            "TRY", "CATCH", "THROW", "FINALLY",
+            "BREAK", "CONTINUE",
+            "CLASS", "METHOD", "NEW",
+            "INPUT", "OUTPUT", "READ", "WRITE",
+            "PROGRAM", "MODULE", "END PROGRAM", "END MODULE"
+        ],
+        "operator": [
+            "AND", "OR", "NOT", "IN"
+        ],
+        "constant": [
+            "NULL", "TRUE", "FALSE"
+        ]
+    },
+    "flowchart": {
+        "parser": "default"
+    }
+}

@@ -1,0 +1,27 @@
+{
+    "name": "aps145",
+    "description": "Seneca Polytechnic APS145 course standard (numbered steps, lettered branches)",
+    "extends": null,
+    "highlight": {
+        "keyword": [
+            "DECLARE", "INITIALIZE", "ASSIGN", "DISPLAY", "CALL", "RETURN",
+            "REPEAT", "END", "End", "CONSTANT"
+        ],
+        "decision": [
+            "Is", "Are", "Was", "Were", "Do", "Does", "Did",
+            "Has", "Have", "Had",
+            "Should", "Shall", "Can", "Could", "Will", "Would", "May", "Might", "Must",
+            "What", "Which", "Who", "Where", "When", "Why", "How",
+            "Keep", "Continue"
+        ],
+        "constant": [
+            "NOW", "EMPTY", "TRUE", "FALSE", "NULL"
+        ],
+        "type": [
+            "COLLECTION", "Type", "type", "Collection of type"
+        ]
+    },
+    "flowchart": {
+        "parser": "aps145"
+    }
+}
