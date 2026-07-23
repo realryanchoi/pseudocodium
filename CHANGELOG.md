@@ -1,6 +1,6 @@
 # Change Log
 
-## Unreleased
+## 0.9.0
 
 **Directive-scoped highlighting — standards no longer bleed across files:**
 - Per-standard highlighting now lives entirely in the **semantic-token layer**, which is directive-scoped: an `@aps145` file's vocabulary only colours `@aps145` files, an `@default` file's only colours `@default` files, and so on. Previously the shared TextMate grammar coloured APS145 constructs (step numbers, decision starters, collection methods, …) on *every* `.pseudo` file regardless of directive
