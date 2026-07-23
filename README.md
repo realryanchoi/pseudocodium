@@ -76,7 +76,7 @@ This README is the pitch. The **[wiki](https://github.com/realryanchoi/pseudocod
 - **Architecture** — how a `.pseudo` file becomes highlighting and a diagram, and where to hook in if you want to extend the extension itself
 - **Development & contributing** — building from source, running tests, project layout
 
-See [CHANGELOG.md](CHANGELOG.md) for release history and [TODO.md](TODO.md) for what's planned.
+See [CHANGELOG.md](CHANGELOG.md) for release history. Planned work is tracked in [Issues](https://github.com/realryanchoi/pseudocodium/issues) and the [Projects board](https://github.com/realryanchoi/pseudocodium/projects) — found a bug or want a feature? [Open an issue](https://github.com/realryanchoi/pseudocodium/issues/new).
 
 ## License
 
