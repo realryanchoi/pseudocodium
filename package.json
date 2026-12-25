@@ -1,7 +1,7 @@
 {
     "name": "pseudocodium",
     "displayName": "Pseudocodium",
-    "description": "Syntax highlighting, snippets, and offline Mermaid flowchart previews for pseudocode (.pseudo) files, with per-file standard selection including the Seneca APS145 course standard.",
+    "description": "Syntax highlighting, snippets, and offline Mermaid flowchart previews for pseudocode (.pseudo) files, with per-file standard selection and support for your own standards.",
     "publisher": "realryanchoi",
     "license": "MIT",
     "icon": "logo.png",
@@ -14,7 +14,6 @@
         "syntax highlighting",
         "flowchart",
         "mermaid",
-        "aps145",
         "snippets"
     ],
     "homepage": "https://github.com/realryanchoi/pseudocodium",
@@ -52,8 +51,7 @@
                 "language": "pseudocode",
                 "scopes": {
                     "keyword": [
-                        "keyword.control.pseudocode",
-                        "keyword.control.aps145"
+                        "keyword.control.pseudocode"
                     ],
                     "type": [
                         "storage.type.pseudocode"

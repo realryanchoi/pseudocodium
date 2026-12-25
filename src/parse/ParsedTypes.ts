@@ -1,6 +1,7 @@
 /**
- * Shared types for pseudocode parsers (APS145 and default).
- * Both parsers produce a ParsedDocument which MermaidGenerator consumes.
+ * Shared types for pseudocode parsers.
+ * Every parser, shipped or registered by another extension (see ../api.ts),
+ * produces a ParsedDocument, which MermaidGenerator consumes.
  */
 
 export interface ParsedDocument {

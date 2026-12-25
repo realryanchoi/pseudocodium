@@ -139,8 +139,7 @@ class DefaultParser {
             i++;
         }
 
-        // Custom data structures are an APS145 documentation concept; the
-        // generic dialect does not model them.
+        // The generic dialect does not model custom data structures.
         return { functions, structures: [] };
     }
 

@@ -1,5 +1,14 @@
 # Change Log
 
+## Unreleased
+
+**APS145 is no longer built in:**
+- **Removed** the `@aps145` standard, its flowchart parser, its `aps…` snippets and its example. It served one specific course, so it now lives outside this extension. An `@aps145` file still opens, but without a matching standard it gets no keyword colours and its preview uses the default parser
+- The flowchart renderer is unchanged, including data-structure boxes, step paths and the terminal End oval, so parsers registered from outside can still use all of it
+
+**Extensions can add dialects:**
+- Pseudocodium's `activate()` now returns an API with `registerStandard` and `registerParser` (see `src/api.ts`), so a dialect that needs its own flowchart parser can live in a separate extension. Standard files of the same name still win, and dialects that only need keywords still only need a JSON file
+
 ## 0.9.0
 
 **Directive-scoped highlighting — standards no longer bleed across files:**
