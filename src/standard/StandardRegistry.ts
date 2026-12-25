@@ -7,8 +7,9 @@
  *   1. bundled   — shipped with the extension (`<ext>/standards`)
  *   2. global    — the user's `~/.pseudocodium/standards`
  *   3. workspace — `<workspace>/.pseudocodium/standards`
- * A user file named after a bundled standard overrides (or `extends`) it, so a
- * course standard like `@aps145` can be retuned locally without forking.
+ * A user file named after a bundled standard replaces it, so a standard can be
+ * retuned locally without forking. Standards registered by other extensions
+ * ({@link register}) sit below all three: a file of the same name wins.
  *
  * {@link load} reads every source once (async); afterwards {@link resolve} is a
  * synchronous in-memory lookup, matching how the semantic provider and the
@@ -25,6 +26,9 @@ import { mergeIndexes } from '../Config';
 export class StandardRegistry {
     /** Standards by lowercased name, already layered (later sources win). */
     private _standards = new Map<string, Standard>();
+
+    /** Standards registered by other extensions; survives {@link load}. */
+    private _registered = new Map<string, Standard>();
 
     /**
      * Always-applied overlay, merged on top of every file's standard regardless
@@ -45,8 +49,8 @@ export class StandardRegistry {
 
     /**
      * Load standards from the given directories, lowest → highest priority.
-     * Replaces any previously loaded standards. Missing dirs and malformed
-     * files are skipped.
+     * Replaces any previously loaded standards, but keeps registered ones.
+     * Missing dirs and malformed files are skipped.
      */
     async load(dirs: string[]): Promise<void> {
         this._standards.clear();
@@ -57,9 +61,33 @@ export class StandardRegistry {
         }
     }
 
-    /** All known standard names (lowercased), in load order. */
+    /**
+     * Add a standard from another extension. Returns a function that removes
+     * it again. Throws if the standard is unusable or its name is taken by
+     * another registered standard.
+     */
+    register(standard: Standard): () => void {
+        const normalised = normaliseStandard(standard, '');
+        if (!normalised || !normalised.name) { throw new Error('A standard needs a name.'); }
+
+        const key = normalised.name.toLowerCase();
+        if (this._registered.has(key)) {
+            throw new Error(`Standard "${normalised.name}" is already registered.`);
+        }
+        this._registered.set(key, normalised);
+        return () => {
+            if (this._registered.get(key) === normalised) { this._registered.delete(key); }
+        };
+    }
+
+    /** All known standard names (lowercased): files in load order, then registered. */
     names(): string[] {
-        return [...this._standards.keys()];
+        return [...new Set([...this._standards.keys(), ...this._registered.keys()])];
+    }
+
+    private _get(name: string): Standard | undefined {
+        const key = name.toLowerCase();
+        return this._standards.get(key) ?? this._registered.get(key);
     }
 
     /**
@@ -69,17 +97,15 @@ export class StandardRegistry {
      * most once.
      */
     resolve(name: string): Standard | undefined {
-        const key = name.toLowerCase();
-        if (!this._standards.has(key)) { return undefined; }
-
         // Walk the inheritance chain child → … → root, stopping on a cycle.
         const chain: Standard[] = [];
         const seen = new Set<string>();
-        let cur: Standard | undefined = this._standards.get(key);
+        let cur: Standard | undefined = this._get(name);
+        if (!cur) { return undefined; }
         while (cur && !seen.has(cur.name.toLowerCase())) {
             seen.add(cur.name.toLowerCase());
             chain.push(cur);
-            cur = cur.extends ? this._standards.get(cur.extends.toLowerCase()) : undefined;
+            cur = cur.extends ? this._get(cur.extends) : undefined;
         }
 
         // Merge root → child so the most-derived standard wins.

@@ -1,8 +1,8 @@
 /**
  * A pseudocode **standard** — a user-authorable dialect selected by a file's
  * `@<name>` directive. Standards are data (JSON on disk), not compiled-in code,
- * so anyone can define their own; the built-in `aps145`/`default`/`generic`
- * standards ship as `standards/*.json` using this exact shape.
+ * so anyone can define their own; the built-in `default`/`generic` standards
+ * ship as `standards/*.json` using this exact shape.
  *
  * A standard defines *what a notation is* (its vocabulary and flowchart
  * structure). It does not define how it looks — the colours of each token type
@@ -33,7 +33,7 @@ export interface FlowchartRules {
 
 /** How a standard produces flowcharts: reuse a shipped parser, or supply rules. */
 export interface StandardFlowchart {
-    /** Bind to a shipped parser by name (mutually exclusive with `rules`). */
+    /** Bind to a shipped or registered parser by name (mutually exclusive with `rules`). */
     parser?: string;
     /** Data-driven rules for the configurable parser. */
     rules?: FlowchartRules;
@@ -41,7 +41,7 @@ export interface StandardFlowchart {
 
 /** A resolved pseudocode standard. */
 export interface Standard {
-    /** Directive name, e.g. `"aps145"`. Matched case-insensitively. */
+    /** Directive name, e.g. `"generic"`. Matched case-insensitively. */
     name: string;
     /** One-line human-readable description. */
     description: string;

@@ -26,7 +26,7 @@ Keeping them in sync by hand is busywork — redraw the diagram every time the p
 
 ## Why Pseudocodium exists
 
-This started as a syntax-highlighting fork for Seneca Polytechnic's **APS145** course pseudocode, because nothing on the marketplace understood that specific textbook notation. It grew from there once a few things became clear:
+This started as a syntax-highlighting fork for one college course's pseudocode, because nothing on the marketplace understood that specific textbook notation. It grew from there once a few things became clear:
 
 - **Every course and textbook writes pseudocode differently.** `DECLARE`/`DISPLAY`/numbered steps here, `function`/`if`/`do...end` there. A tool that only understands one dialect fights you the moment your class (or your own style) doesn't match it.
 - **Nobody wants to hand-draw a flowchart for every function.** If the computer already parsed your logic to highlight it, it can draw it too.
@@ -36,20 +36,20 @@ Pseudocodium is the result: one `.pseudo` file type that adapts to *your* pseudo
 
 ## Core features
 
-**🎨 Multi-standard highlighting** — Semantic, colour-accurate highlighting for however your pseudocode is written. Ships with Seneca's **APS145** course standard and a generic C-style standard out of the box, and you're never locked into either.
+**🎨 Multi-standard highlighting** — Semantic, colour-accurate highlighting for however your pseudocode is written. Ships with a C-style standard and a minimal generic one out of the box, and you're never locked into either.
 
-**📈 Live, offline flowchart preview** — Run one command and get a Mermaid diagram of your file in a side panel — one flowchart per function, plus a data-structures overview where relevant. It updates as you type. No internet connection, no external renderer.
+**📈 Live, offline flowchart preview** — Run one command and get a Mermaid diagram of your file in a side panel — one flowchart per function. It updates as you type. No internet connection, no external renderer.
 
-**✂️ Snippets for the boilerplate** — `if`, `while`, `function`, `class`, `try/catch`, and APS145's documentation blocks and decision structures, all a <kbd>Tab</kbd> away.
+**✂️ Snippets for the boilerplate** — `if`, `while`, `function`, `class`, `try/catch`, and more, all a <kbd>Tab</kbd> away.
 
-**🧩 Standards you define yourself** — A "standard" — its keywords and its flowchart conventions — is a JSON file, not something baked into the extension. Write one for your own course or house style, drop it next to your project, and select it with a one-line `@directive`. No forking, no rebuild.
+**🧩 Standards you define yourself** — A "standard" — its keywords and its flowchart conventions — is a JSON file, not something baked into the extension. Write one for your own course or house style, drop it next to your project, and select it with a one-line `@directive`. No forking, no rebuild. If your notation needs its own flowchart parser, a small extension of your own can [register one](src/api.ts).
 
-**🪶 One file type** — Every dialect lives under the same `.pseudo` extension. The `@directive` on line one picks the standard; there's no `.aps145` vs `.pseudo` split to manage.
+**🪶 One file type** — Every dialect lives under the same `.pseudo` extension. The `@directive` on line one picks the standard; there's no per-dialect extension to manage.
 
 ## Getting started
 
 1. Install **Pseudocodium** from [Open VSX](https://open-vsx.org/extension/realryanchoi/pseudocodium) (or the VS Code Marketplace).
-2. Open or create a `.pseudo` file. Optionally, put a directive on the first line — `@aps145`, `@default`, or your own — to pick a dialect.
+2. Open or create a `.pseudo` file. Optionally, put a directive on the first line — `@default`, `@generic`, or your own — to pick a dialect.
 3. Start writing. Keywords highlight as you go; snippets are there when you want them.
 4. Run **Pseudocodium: Preview Flowchart** from the Command Palette to see your logic as a live diagram.
 

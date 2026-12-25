@@ -7,11 +7,14 @@ import { tokenTypesLegend, tokenModifiersLegend } from "./tokenTypes";
 import { FlowchartPanel } from "./render/FlowchartPanel";
 import { IndexInterface } from "./interfaces";
 import { StandardRegistry } from "./standard/StandardRegistry";
+import { registerParser } from "./standard/parsers";
+import type { PseudocodiumApi } from "./api";
 
 /** Entry point for the extension which runs when a file with the language
- * type "pseudocode" is opened
+ * type "pseudocode" is opened. Returns the API other extensions use to add
+ * dialects (see api.ts).
  */
-export async function activate(context: vscode.ExtensionContext) {
+export async function activate(context: vscode.ExtensionContext): Promise<PseudocodiumApi> {
     const legend = new vscode.SemanticTokensLegend(tokenTypesLegend, tokenModifiersLegend);
 
     const registry = new StandardRegistry();
@@ -59,6 +62,18 @@ export async function activate(context: vscode.ExtensionContext) {
             vscode.window.showInformationMessage("Pseudocodium: standards reloaded.");
         })
     );
+
+    return {
+        registerParser: (name, parse) => new vscode.Disposable(registerParser(name, parse)),
+        registerStandard: standard => {
+            const unregister = registry.register(standard);
+            provider.refresh();
+            return new vscode.Disposable(() => {
+                unregister();
+                provider.refresh();
+            });
+        },
+    };
 }
 
 /**
@@ -67,9 +82,9 @@ export async function activate(context: vscode.ExtensionContext) {
  *
  * Standards load lowest → highest priority: bundled with the extension, then the
  * user's global standards, then workspace standards. A user file named after a
- * bundled standard (e.g. aps145.json) overrides or extends it. Legacy
- * `.pseudoconfig` custom keywords become a single always-applied overlay
- * standard, so they highlight on every file via the one highlight path.
+ * bundled standard (e.g. generic.json) replaces it. Legacy `.pseudoconfig`
+ * custom keywords become a single always-applied overlay standard, so they
+ * highlight on every file via the one highlight path.
  */
 async function loadStandards(
     context: vscode.ExtensionContext,

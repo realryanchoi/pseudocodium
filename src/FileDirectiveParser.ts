@@ -3,7 +3,7 @@
  */
 export interface FileDirectives {
     /**
-     * The name of the standard to apply, exactly as written (e.g. `"aps145"`).
+     * The name of the standard to apply, exactly as written (e.g. `"generic"`).
      * Validated downstream against the standard registry via
      * `StandardRegistry.resolve()`; an unknown name is silently ignored there.
      */
@@ -19,7 +19,6 @@ const DIRECTIVE_RE = /^@([a-zA-Z][a-zA-Z0-9_-]*)\s*$/;
  * Scans the first `maxLines` lines of `text` for a standard directive.
  *
  * A directive is `@<name>` alone on a line with no leading whitespace, e.g.:
- *   @aps145   — APS145 academic pseudocode standard
  *   @default  — Generic C-style pseudocode standard
  *   @generic  — Minimal language-agnostic keyword set
  *

@@ -4,8 +4,8 @@
  * Structures" flowchart (one rectangle per structure) when the document
  * declares any (see generateStructuresChart).
  *
- * APS145 conventions enforced (see APS145.md §2):
- *   - Start node is a stadium ([(Start: name)]) — the textbook "squashed oval".
+ * Conventions:
+ *   - Start node is a stadium ([(Start: name)]).
  *   - DECLARE renders in the flow as the first rectangle after Start (not disconnected).
  *   - CALL renders as a striped/subroutine rectangle ([[label]]) — a closed-box call.
  *   - Decision is a diamond ({label}) with labelled outgoing edges per branch.
@@ -21,8 +21,8 @@ import {
     ParsedStep,
     ParsedBranch,
     ParsedStructure,
+    ParsedAttribute,
 } from '../parse/ParsedTypes';
-import { formatAttribute } from './PseudocodeGenerator';
 
 export interface FunctionChart {
     title: string;
@@ -58,16 +58,12 @@ export function generateMermaid(doc: ParsedDocument): FunctionChart[] {
 // ---------------------------------------------------------------------------
 // Structure definitions section
 //
-// Per APS145.md §2.2, every data-structure definition is grouped into its own
-// dedicated section of the diagram, "one rectangle per structure". Each renders
-// as a single process rectangle: the type name as a bold header above its
-// attribute list, formatted exactly as the textbook writes a definition
-// (`- name (type: OtherStructure)`, `- items (Collection of type: X)`,
-// `- note (free text)`, or a bare `- name`).
+// Data-structure definitions are grouped into their own section of the diagram,
+// one rectangle per structure: the type name as a bold header above its
+// attribute list, one line per attribute (see formatAttribute).
 //
 // Definitions are declarations, not control flow, so no edges connect them.
-// They stack in the section, dependency-ordered (see Structures.orderStructures)
-// so a referenced structure appears above the one that uses it.
+// They stack in the order the parser returns them (see ParsedDocument.structures).
 // ---------------------------------------------------------------------------
 
 /**
@@ -78,6 +74,20 @@ export function generateMermaid(doc: ParsedDocument): FunctionChart[] {
  */
 function structId(name: string): string {
     return nodeId('struct', name);
+}
+
+/**
+ * Format one attribute the way a structure definition writes it:
+ * `- name (type: OtherStructure)`, `- items (Collection of type: X)`,
+ * `- note (free text)`, or a bare `- name`.
+ */
+function formatAttribute(attr: ParsedAttribute): string {
+    if (attr.structType) {
+        const kind = attr.collection ? 'Collection of type' : 'type';
+        return `- ${attr.name} (${kind}: ${attr.structType})`;
+    }
+    if (attr.note) { return `- ${attr.name} (${attr.note})`; }
+    return `- ${attr.name}`;
 }
 
 /** One structure as a single flowchart rectangle: bold name over its attributes. */
@@ -115,7 +125,7 @@ function pathToId(fnPrefix: string, path: string): string {
  * Converts characters that confuse either Mermaid or the HTML parser
  * to safe Mermaid named entities / neutral replacements.
  *
- * APS145 `<varName>` interpolation tokens are rewritten to `[varName]` so
+ * `<varName>` interpolation tokens are rewritten to `[varName]` so
  * Mermaid's HTML parser does not interpret them as tags. The identifier
  * pattern is strict — only word-and-dot sequences — so comparison
  * operators (`secret < minVal`) survive as real less-than / greater-than.
@@ -138,7 +148,7 @@ function escLabel(text: string): string {
 //
 // Mermaid only breaks label text on whitespace, and only up to its
 // `wrappingWidth` (see FlowchartPanel's mermaid.initialize). Pseudocode labels
-// routinely exceed that — a DISPLAY string is a full sentence, and an APS145
+// routinely exceed that — a DISPLAY string is a full sentence, and an
 // identifier (`databaseConnectionStringForPrimaryReplica`) is a single
 // unbreakable word. Left alone, one long word forces a node hundreds of pixels
 // wide, so the chart is scaled down until its text is unreadable.
@@ -224,8 +234,8 @@ function nodeMarkup(id: string, step: ParsedStep): string {
 }
 
 /**
- * Infer the implicit "else" label when one branch is missing. APS145 branch
- * labels often carry the technical condition after the keyword
+ * Infer the implicit "else" label when one branch is missing. Branch labels
+ * often carry the technical condition after the keyword
  * (`YES (validGrade < 0)`), so the leading word decides the opposite.
  */
 function inferElseLabel(existingLabels: string[]): string {
@@ -247,8 +257,8 @@ function branchTerminates(branch: ParsedBranch): boolean {
 // ---------------------------------------------------------------------------
 // REPEAT target resolution
 //
-// A repeat target may be an absolute step path ("2" or "2.A.2" — APS145
-// style) or a bare step number whose step actually lives nested inside a
+// A repeat target may be an absolute step path ("2" or "2.A.2") or a bare
+// step number whose step actually lives nested inside a
 // branch ("4" from DefaultParser, whose step counter is global to the
 // function while node IDs are path-based). Resolution order:
 //   1. exact path match,
@@ -339,7 +349,7 @@ function generateFunctionChart(fn: ParsedFunction): string {
 
     // Emit the whole function body. Flow that runs off the end — the final
     // fall-through and every RETURN — is routed to a single terminal End oval
-    // (exitId below), so every flowchart terminates on one per APS145.md §2.2.
+    // (exitId below), so every flowchart terminates on one.
     // An explicit `End` step renders its own oval and leaves the synthetic one
     // unused, in which case it is not emitted.
     emitBlock(ctx, fn.steps, '', startId, termId);
